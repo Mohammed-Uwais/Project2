@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Student Information System — Your personal academic dashboard.">
+    <title>Student Portal | Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="dashboard-wrapper">
+
+        <!-- ══════════════════════════════════════════════════
+             PERSISTENT HEADER (always visible, never reloads)
+        ══════════════════════════════════════════════════ -->
+        <header class="glass-panel dash-header" id="dashHeader">
+            <h2>🎓 Student Information System</h2>
+
+            <div class="time-display">🕒 <span id="liveClock">Loading...</span></div>
+
+            <!--
+                SPA Tab Navigation:
+                Toggling between Profile and My Marks is pure CSS class-swap.
+                Zero network requests. State is preserved in the DOM.
+            -->
+            <nav class="tab-nav" id="tabNav" style="display:none;" aria-label="Dashboard sections">
+                <button class="tab-btn active" id="tabProfile" onclick="switchTab('profile')"
+                    aria-controls="profileSection">
+                    👤 Profile
+                </button>
+                <button class="tab-btn" id="tabMarks" onclick="switchTab('marks')" aria-controls="marksSection">
+                    📊 My Marks
+                </button>
+            </nav>
+
+            <button class="btn-logout" id="logoutBtn" aria-label="Logout">Logout</button>
+        </header>
+
+        <!-- ══════════════════════════════════════════════════
+             VIEW 1: PROFILE SECTION
+             Populated on initial load and cached in-DOM.
+        ══════════════════════════════════════════════════ -->
+        <div id="profileSection" role="main" aria-label="Student Profile">
+
+            <section class="top-section">
+                <!-- Profile Photo & Badge Card -->
+                <div class="glass-panel profile-card">
+                    <div class="avatar-wrapper">
+                        <img id="viewPhoto" src="https://via.placeholder.com/200x200/0f172a/94a3b8?text=Photo"
+                            alt="Student Photo">
+                    </div>
+                    <h3 class="profile-name" id="viewName">Loading...</h3>
+                    <p class="profile-dept">AI &amp; Data Science</p>
+                    <span class="badge" id="viewAccommodation">Loading...</span>
+                </div>
+
+                <!-- Quick Stats Grid -->
+                <div class="stats-grid">
+                    <div class="glass-panel stat-box">
+                        <span class="stat-label">CGPA</span>
+                        <span class="stat-value" id="viewCgpa">--</span>
+                    </div>
+                    <div class="glass-panel stat-box">
+                        <span class="stat-label">Attendance</span>
+                        <span class="stat-value" id="viewAttendance">--</span>
+                    </div>
+                    <div class="glass-panel stat-box">
+                        <span class="stat-label">Age</span>
+                        <span class="stat-value" id="viewAge">--</span>
+                    </div>
+                    <div class="glass-panel stat-box">
+                        <span class="stat-label">DOB</span>
+                        <span class="stat-value" id="viewDobHeader" style="font-size:18px;">--</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Detailed Information Card -->
+            <section class="glass-panel details-card">
+                <h3 class="section-title">Student Information</h3>
+                <ul class="info-list" id="studentInfoList">
+                    <li class="info-item">
+                        <span class="info-label">👤 Full Name</span>
+                        <span class="info-value" id="viewFullName">--</span>
+                    </li>
+                    <li class="info-item">
+                        <span class="info-label">🆔 Roll Number</span>
+                        <span class="info-value" id="viewRollNo">--</span>
+                    </li>
+                    <li class="info-item">
+                        <span class="info-label">🎓 Register No</span>
+                        <span class="info-value" id="viewRegNo">--</span>
+                    </li>
+                    <li class="info-item">
+                        <span class="info-label">📆 Batch Year</span>
+                        <span class="info-value" id="viewBatch">--</span>
+                    </li>
+                    <li class="info-item">
+                        <span class="info-label">📞 Phone Number</span>
+                        <span class="info-value" id="viewPhone">--</span>
+                    </li>
+                    <li class="info-item">
+                        <span class="info-label">👨 Parent Name</span>
+                        <span class="info-value" id="viewParentName">--</span>
+                    </li>
+                    <li class="info-item">
+                        <span class="info-label">📱 Parent Phone</span>
+                        <span class="info-value" id="viewParentPhone">--</span>
+                    </li>
+                    <li class="info-item">
+                        <span class="info-label">🏠 Address</span>
+                        <span class="info-value" id="viewAddress">--</span>
+                    </li>
+                </ul>
+            </section>
+
+        </div><!-- /#profileSection -->
+
+        <!-- ══════════════════════════════════════════════════
+             VIEW 2: MY MARKS SECTION
+             Hidden by default. Lazy-loaded on first tab click.
+             Marks accumulate chronologically as phases unlock.
+        ══════════════════════════════════════════════════ -->
+        <div id="marksSection" style="display:none;" role="main" aria-label="Academic Marks">
+            <div class="glass-panel details-card" style="padding-bottom:36px;">
+                <h3 class="section-title">📊 Academic Performance</h3>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+                    <div></div>
+                    <button onclick="loadMarksOnce(true)"
+                        style="padding:6px 14px;font-size:12px;background:rgba(255,255,255,0.08);border:1px solid var(--glass-border);color:#fff;border-radius:6px;cursor:pointer;">🔄
+                        Refresh Marks</button>
+                </div>
+                <!-- Populated by loadMarksOnce() -->
+                <div id="marksContent"></div>
+            </div>
+        </div>
+
+    </div><!-- /.dashboard-wrapper -->
+
+    <!-- ── Toast Notification Container ── -->
+    <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+    <!-- ══════════════════════════════════════════════════
+         STUDENT DASHBOARD — SPA ENGINE (Read-Only Client)
+         Security: All Firestore calls are getDoc only.
+         Students hold zero write/patch/delete authorization.
+    ══════════════════════════════════════════════════ -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
+        import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
+        import { firebaseConfig } from "./firebase-config.js";
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        /* ─────────────────────────────────────────────────────────
+         * Evaluation Phase Constants
+         * Canonical order enforces chronological stacking.
+         * ───────────────────────────────────────────────────────── */
+        const PHASE_ORDER = ['ct1', 'cat1', 'ct2', 'cat2'];
+        const PHASE_META = {
+            ct1: { label: 'CT1 — Concept Test I', cssClass: 'phase-ct1' },
+            cat1: { label: 'CAT1 — Continuous Assessment Test I', cssClass: 'phase-cat1' },
+            ct2: { label: 'CT2 — Concept Test II', cssClass: 'phase-ct2' },
+            cat2: { label: 'CAT2 — Continuous Assessment Test II', cssClass: 'phase-cat2' },
+        };
+
+        /* ─────────────────────────────────────────────────────────
+         * Module State
+         * ───────────────────────────────────────────────────────── */
+        let marksLoaded = false; // Guard: marks fetched at most once per session tab visit
+        let activeRollNo = null;  // Set after auth guard passes
+
+        /* ─────────────────────────────────────────────────────────
+         * Toast System (informational / error only for students)
+         * ───────────────────────────────────────────────────────── */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('hiding');
+                toast.addEventListener('animationend', () => toast.remove(), { once: true });
+            }, 3500);
+        }
+
+        /* ─────────────────────────────────────────────────────────
+         * Live Clock (updates every second, no Firestore reads)
+         * ───────────────────────────────────────────────────────── */
+        function startClock() {
+            const clockEl = document.getElementById('liveClock');
+            const tick = () => {
+                clockEl.innerText = new Date().toLocaleTimeString('en-US', {
+                    hour: '2-digit', minute: '2-digit', second: '2-digit'
+                });
+            };
+            tick();
+            setInterval(tick, 1000);
+        }
+
+        /* ─────────────────────────────────────────────────────────
+         * Utility: Date Normalization Engine
+         * Converts YYYY-MM-DD, DD-MM-YYYY, DD/MM/YYYY into canonical YYYY-MM-DD
+         * ───────────────────────────────────────────────────────── */
+        function normalizeDate(str) {
+            if (!str) return '';
+            const clean = String(str).trim();
+            let m = clean.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+            if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+            m = clean.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+            if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+            const parsed = new Date(clean);
+            if (!isNaN(parsed.getTime())) {
+                return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+            }
+            return clean;
+        }
+
+        /* ─────────────────────────────────────────────────────────
+         * Utility: Register Number Formatter (fixes Excel scientific notation e.g. 3.11124E+11)
+         * ───────────────────────────────────────────────────────── */
+        function formatRegNo(val) {
+            if (!val) return '—';
+            let str = String(val).trim();
+            if (/[eE]\+?/.test(str)) {
+                try {
+                    const num = Number(str);
+                    if (!isNaN(num)) return BigInt(Math.round(num)).toString();
+                } catch (e) { }
+            }
+            return str;
+        }
+
+        /* ─────────────────────────────────────────────────────────
+         * Utility: Age from DOB string
+         * ───────────────────────────────────────────────────────── */
+        function calcAge(dobStr) {
+            const norm = normalizeDate(dobStr);
+            if (!norm) return '—';
+            const birth = new Date(norm);
+            if (isNaN(birth.getTime())) return '—';
+            const today = new Date();
+            let age = today.getFullYear() - birth.getFullYear();
+            const m = today.getMonth() - birth.getMonth();
+            if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+            return age;
+        }
+
+        /* ─────────────────────────────────────────────────────────
+         * Utility: Format date to "12 Aug 2006"
+         * ───────────────────────────────────────────────────────── */
+        function fmtDate(dateStr) {
+            if (!dateStr) return '—';
+            const norm = normalizeDate(dateStr);
+            if (!norm) return '—';
+            const d = new Date(norm);
+            if (isNaN(d.getTime())) return dateStr;
+            return d.toLocaleDateString('en-GB', {
+                day: '2-digit', month: 'short', year: 'numeric'
+            });
+        }
+
+        /* ─────────────────────────────────────────────────────────
+         * Progressive Matrix Table Renderer
+         * ───────────────────────────────────────────────────────── */
+        const TEST_TYPES_META = {
+            ct1: { label: 'CT 1', cssClass: 'phase-ct1' },
+            cat1: { label: 'CAT 1', cssClass: 'phase-cat1' },
+            as1: { label: 'AS 1', cssClass: 'phase-as1' },
+            ct2: { label: 'CT 2', cssClass: 'phase-ct2' },
+            cat2: { label: 'CAT 2', cssClass: 'phase-cat2' },
+            as2: { label: 'AS 2', cssClass: 'phase-as2' },
+            total: { label: 'Total', cssClass: 'phase-total' },
+        };
+
+        function renderProgressiveMarksTable(container, marksMap) {
+            const el = typeof container === 'string' ? document.getElementById(container) : container;
+            if (!el) return;
+
+            if (!marksMap || typeof marksMap !== 'object' || Object.keys(marksMap).length === 0) {
+                el.innerHTML = `
+                    <div class="empty-state">
+                        <p style="font-size:32px;margin-bottom:12px;">📋</p>
+                        <p>No academic marks published yet.</p>
+                        <p style="margin-top:8px;font-size:13px;color:var(--text-muted);">
+                            Evaluation scores will automatically appear here once published by administration.
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+
+            const CANONICAL_ORDER = ['ct1', 'cat1', 'as1', 'ct2', 'cat2', 'as2', 'total'];
+            const activeTestKeys = [];
+            const allFoundKeys = Object.keys(marksMap);
+
+            for (const key of CANONICAL_ORDER) {
+                const matchingKey = allFoundKeys.find(k => k.toLowerCase() === key);
+                if (matchingKey && marksMap[matchingKey] && typeof marksMap[matchingKey] === 'object') {
+                    if (Object.keys(marksMap[matchingKey]).length > 0) {
+                        activeTestKeys.push(matchingKey);
+                    }
+                }
+            }
+
+            for (const key of allFoundKeys) {
+                if (!activeTestKeys.includes(key) && typeof marksMap[key] === 'object' && marksMap[key] !== null) {
+                    if (Object.keys(marksMap[key]).length > 0) {
+                        activeTestKeys.push(key);
+                    }
+                }
+            }
+
+            if (activeTestKeys.length === 0) {
+                el.innerHTML = `
+                    <div class="empty-state">
+                        <p style="font-size:32px;margin-bottom:12px;">📋</p>
+                        <p>No evaluation test scores available.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const subjectsSet = new Set();
+            for (const testKey of activeTestKeys) {
+                const scores = marksMap[testKey];
+                if (scores && typeof scores === 'object') {
+                    Object.keys(scores).forEach(subj => subjectsSet.add(subj));
+                }
+            }
+            const subjectsList = Array.from(subjectsSet).sort();
+
+            let tableHtml = `
+                <div class="matrix-table-wrapper">
+                    <table class="matrix-table">
+                        <thead>
+                            <tr>
+                                <th class="subj-col">Subject</th>
+                                ${activeTestKeys.map(k => {
+                                    const keyLower = k.toLowerCase();
+                                    const meta = TEST_TYPES_META[keyLower] || { label: k.toUpperCase(), cssClass: 'phase-ct1' };
+                                    return `
+                                        <th class="score-col">
+                                            <span class="test-badge ${meta.cssClass}">${meta.label}</span>
+                                        </th>
+                                    `;
+                                }).join('')}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${subjectsList.map(subj => {
+                                return `
+                                    <tr>
+                                        <td class="subj-name"><strong>${subj}</strong></td>
+                                        ${activeTestKeys.map(testKey => {
+                                            const phaseScores = marksMap[testKey] || {};
+                                            const score = phaseScores[subj];
+                                            if (score !== undefined && score !== null && score !== '') {
+                                                const pLower = String(testKey).toLowerCase();
+                                                const num = parseFloat(score);
+                                                const isFail = ((pLower === 'ct1' || pLower === 'ct2') && num < 15) ||
+                                                               ((pLower === 'cat1' || pLower === 'cat2') && num < 30);
+                                                const failClass = isFail ? 'score-fail' : '';
+                                                return `<td class="score-val ${failClass}">${score}</td>`;
+                                            } else {
+                                                return `<td class="score-empty">—</td>`;
+                                            }
+                                        }).join('')}
+                                    </tr>
+                                `;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+
+            el.innerHTML = tableHtml;
+        }
+
+        /* ─────────────────────────────────────────────────────────
+         * SPA Tab Switcher
+         * Toggles visibility via display property only.
+         * Absolutely zero network requests triggered by switching.
+         * ───────────────────────────────────────────────────────── */
+        window.switchTab = function (tabName) {
+            const profileSection = document.getElementById('profileSection');
+            const marksSection = document.getElementById('marksSection');
+            const tabProfile = document.getElementById('tabProfile');
+            const tabMarks = document.getElementById('tabMarks');
+
+            if (tabName === 'profile') {
+                profileSection.style.display = 'block';
+                marksSection.style.display = 'none';
+                tabProfile.classList.add('active');
+                tabMarks.classList.remove('active');
+            } else if (tabName === 'marks') {
+                profileSection.style.display = 'none';
+                marksSection.style.display = 'block';
+                tabProfile.classList.remove('active');
+                tabMarks.classList.add('active');
+                // Always fetch fresh marks on tab visit
+                loadMarksOnce(true);
+            }
+        };
+
+        /* ─────────────────────────────────────────────────────────
+         * Marks Loader (real-time fetch)
+         * ───────────────────────────────────────────────────────── */
+        window.loadMarksOnce = async function (force = false) {
+            if (marksLoaded && !force) return;
+            marksLoaded = true;
+
+            const marksContent = document.getElementById('marksContent');
+            marksContent.innerHTML = '<p class="loading-text">⏳ Fetching academic records…</p>';
+
+            try {
+                // Fetch student document from Firestore
+                const studentSnap = await getDoc(doc(db, 'students', activeRollNo));
+                if (!studentSnap.exists()) {
+                    marksContent.innerHTML = '<div class="empty-state"><p>❌ Student record not found.</p></div>';
+                    return;
+                }
+
+                const studentData = studentSnap.data();
+                const firestoreMarks = studentData.marks || {};
+                let marksMap = firestoreMarks;
+
+                // Deep merge with localStorage (Firestore scores strictly override local cache)
+                try {
+                    const rawLocal = localStorage.getItem('studentMarksDB');
+                    if (rawLocal) {
+                        const dbMap = JSON.parse(rawLocal);
+                        const localData = dbMap[activeRollNo];
+                        if (localData && typeof localData === 'object') {
+                            const merged = {};
+                            const allPhases = new Set([...Object.keys(localData), ...Object.keys(firestoreMarks)]);
+                            for (const ph of allPhases) {
+                                merged[ph] = Object.assign({}, localData[ph] || {}, firestoreMarks[ph] || {});
+                            }
+                            marksMap = merged;
+                        }
+                    }
+                } catch (e) { }
+
+                // Render progressive dynamic marks table showing strictly active test columns
+                renderProgressiveMarksTable(marksContent, marksMap);
+
+            } catch (err) {
+                console.error('[Marks] Failed to load marks:', err);
+                marksContent.innerHTML = `
+                    <div class="empty-state">
+                        <p>❌ Failed to load marks data.</p>
+                        <p style="margin-top:8px;font-size:13px;color:var(--danger);">${err.message}</p>
+                    </div>
+                `;
+            }
+        };
+
+        /* ─────────────────────────────────────────────────────────
+         * Main Init: Auth Guard → Profile Load
+         * ───────────────────────────────────────────────────────── */
+        document.addEventListener('DOMContentLoaded', async () => {
+
+            // ── Auth Guard: Bounce unauthenticated visitors ──────
+            const isLoggedIn = sessionStorage.getItem('isLoggedIn');
+            activeRollNo = sessionStorage.getItem('activeRollNo');
+
+            if (isLoggedIn !== 'true' || !activeRollNo) {
+                window.location.href = 'index.html';
+                return;
+            }
+
+            // ── Start live clock ─────────────────────────────────
+            startClock();
+
+            // ── Logout handler ───────────────────────────────────
+            document.getElementById('logoutBtn').addEventListener('click', () => {
+                sessionStorage.clear();
+                window.location.href = 'index.html';
+            });
+
+            // ── Fetch & render student profile ───────────────────
+            try {
+                const docSnap = await getDoc(doc(db, 'students', activeRollNo));
+
+                if (!docSnap.exists()) {
+                    showToast('Student record not found in the database.', 'error');
+                    return;
+                }
+
+                const d = docSnap.data();
+
+                // Profile Card
+                document.getElementById('viewName').innerText = d.fullName || '—';
+                document.getElementById('viewAccommodation').innerText = d.accommodation || 'Day Scholar';
+                // Profile Photo with UI-Avatars Fallback
+                const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(d.fullName || activeRollNo)}&background=6c5ce7&color=fff&size=128`;
+                const photoImg = document.getElementById('viewPhoto');
+                photoImg.src = (d.photoUrl && d.photoUrl.trim()) ? d.photoUrl.trim() : fallbackAvatar;
+                photoImg.onerror = function () { this.onerror = null; this.src = fallbackAvatar; };
+
+                // Stats Grid
+                document.getElementById('viewCgpa').innerText = d.cgpa != null ? d.cgpa : '0.00';
+                document.getElementById('viewAttendance').innerText = d.attendance != null ? d.attendance + '%' : '0%';
+                document.getElementById('viewDobHeader').innerText = fmtDate(d.dob);
+                document.getElementById('viewAge').innerText = d.dob ? calcAge(d.dob) + ' yrs' : '—';
+
+                // Info List
+                document.getElementById('viewFullName').innerText = d.fullName || '—';
+                document.getElementById('viewRollNo').innerText = activeRollNo;
+                document.getElementById('viewRegNo').innerText = formatRegNo(d.regNo);
+                document.getElementById('viewBatch').innerText = d.batch || '—';
+                document.getElementById('viewPhone').innerText = d.phoneNumber || '—';
+                document.getElementById('viewParentName').innerText = d.parentName || '—';
+                document.getElementById('viewParentPhone').innerText = d.parentNumber || '—';
+                document.getElementById('viewAddress').innerText = d.address || '—';
+
+                // Reveal tab navigation after data loads successfully
+                document.getElementById('tabNav').style.display = 'flex';
+
+            } catch (err) {
+                console.error('[Dashboard] Profile load error:', err);
+                showToast('Failed to load profile: ' + err.message, 'error');
+            }
+        });
+    </script>
+</body>
+
+</html>
