@@ -1767,15 +1767,49 @@
                     .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
             }
 
-            // 4. Reset File Import Controls
-            if (actionType === 'import' || actionType === 'delete' || actionType === 'all') {
+            // 4. Reset File Import Controls & Pre-Ingestion Audit Container
+            if (actionType === 'import' || actionType === 'delete' || actionType === 'create' || actionType === 'update' || actionType === 'all') {
                 ['overwriteFileInput', 'mergeFileInput', 'marksFileInput', 'bulkDeleteFileInput']
                     .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
                 ['overwriteFileName', 'mergeFileName', 'marksFileName', 'bulkDeleteFileName']
                     .forEach(id => { const el = document.getElementById(id); if (el) el.textContent = ''; });
                 ['overwriteImportBtn', 'mergeImportBtn', 'marksIngestBtn', 'bulkDeleteBtn']
                     .forEach(id => { const el = document.getElementById(id); if (el) el.disabled = true; });
+
+                // Clear and hide Pre-Ingestion Audit panel
+                const reviewContainer = document.getElementById('overwriteReviewContainer');
+                if (reviewContainer) {
+                    reviewContainer.style.display = 'none';
+                    const reviewList = document.getElementById('reviewList');
+                    if (reviewList) reviewList.innerHTML = '';
+                    const reviewFooter = document.getElementById('reviewFooterCount');
+                    if (reviewFooter) reviewFooter.textContent = 'Accepted: 0 | Rejected: 0';
+                }
+                fullImportStaging = [];
+                overwriteFile = null;
+                mergeFile = null;
+                marksFile = null;
                 delete currentFiles['bulkDelete'];
+
+                // Reset dropzone visual styling and text hints
+                ['overwriteDropZone', 'mergeDropZone', 'marksDropZone', 'bulkDeleteDropZone'].forEach(id => {
+                    const dz = document.getElementById(id);
+                    if (dz) {
+                        dz.classList.remove('has-file');
+                        const label = dz.querySelector('.csv-drop-label');
+                        if (label) {
+                            if (id === 'bulkDeleteDropZone') label.textContent = 'Drop CSV or Excel (.xlsx, .xls) file here to bulk delete';
+                            else if (id === 'marksDropZone') label.textContent = 'Drop Excel (.xlsx, .xls) or CSV file here or click to browse';
+                            else label.textContent = 'Drop CSV file here or click to browse';
+                        }
+                    }
+                });
+
+                // Clear Read Student Search result card if open
+                const readRes = document.getElementById('manualReadResult');
+                if (readRes) { readRes.style.display = 'none'; readRes.innerHTML = ''; }
+                const readInp = document.getElementById('manualReadInput');
+                if (readInp) readInp.value = '';
             }
 
             // 5. Refresh live table if "View All" table is loaded
