@@ -407,28 +407,6 @@
                     </div>
                     <button class="btn btn-danger btn-sm" onclick="dangerDeleteStudent()">🗑 Delete Student</button>
                 </div>
-
-                <!-- Bulk Multiple Students Delete -->
-                <div class="danger-zone-card">
-                    <div class="danger-zone-title">☠ Bulk Delete Multiple Students via File</div>
-                    <div class="csv-schema-hint"
-                        style="border-color:rgba(255,69,58,0.3);background:rgba(255,69,58,0.05);">
-                        <code>Required columns: regNo (or rollNo), dob</code>
-                    </div>
-                    <div class="csv-drop-zone" id="bulkDeleteDropZone"
-                        style="border-color:rgba(255,69,58,0.3);background:rgba(255,69,58,0.02);">
-                        <input type="file" accept=".xlsx,.xls,.csv" id="bulkDeleteFileInput"
-                            onchange="handleFileSelect('bulkDelete',this)">
-                        <div class="csv-drop-icon">🗑</div>
-                        <div class="csv-drop-label">Drop CSV or Excel (.xlsx, .xls) file here to bulk delete</div>
-                        <div class="csv-drop-hint">.xlsx, .xls, .csv files supported</div>
-                        <div class="csv-file-name" id="bulkDeleteFileName"></div>
-                    </div>
-                    <button class="btn btn-danger btn-sm" id="bulkDeleteBtn" onclick="runBulkDeleteStudents()" disabled>
-                        ☠ Execute Bulk Student Deletion
-                    </button>
-                    <div class="import-result-summary" id="bulkDeleteResult"></div>
-                </div>
             </div><!-- /#view-danger -->
 
         </main>
@@ -1914,126 +1892,12 @@
                 showToast(`✅ Record "${rollNo}" updated successfully.`, 'success');
                 refreshAdminUI('update');
             } catch (err) {
-                console.error('[Update]', err);
-                showToast('❌ Update failed: ' + err.message, 'error');
-            }
-        };
-
-        // ── DELETE (manual form) ────────────────────────────────────
-        window.manualDelete = async () => {
-            const rollNo = document.getElementById('del_rollNo').value.trim().toUpperCase();
-            const dob = document.getElementById('del_dob').value;
-
-            if (!rollNo || !dob) {
-                showToast('Both Roll No and DOB are required to delete a record.', 'error');
-                return;
-            }
-
-            try {
-                const ref = doc(db, 'students', rollNo);
-                const snap = await getDoc(ref);
-
-                if (!snap.exists()) { showToast(`❌ Roll No "${rollNo}" not found.`, 'error'); return; }
-                if (normalizeDate(snap.data().dob) !== normalizeDate(dob)) { showToast('❌ DOB verification failed.', 'error'); return; }
-
-                await deleteDoc(ref);
-                showToast(`✅ Student "${rollNo}" deleted.`, 'success');
-                refreshAdminUI('delete');
+                console.error('[Update]', err                refreshAdminUI('delete');
             } catch (err) {
-                console.error('[Delete]', err);
+                console.error('[Danger Delete]', err);
                 showToast('❌ Delete failed: ' + err.message, 'error');
             }
-        };
-
-        /* ═══════════════════════════════════════════════════════════
-         * §17. VIEW ALL STUDENTS
-         * ═══════════════════════════════════════════════════════════ */
-        window.loadAllStudents = async () => {
-            const tbody = document.getElementById('allStudentsBody');
-            if (!tbody) return;
-            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-secondary);padding:24px;">⏳ Loading records from Firestore…</td></tr>`;
-
-            try {
-                const snap = await getDocs(collection(db, 'students'));
-                if (snap.empty) {
-                    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-secondary);padding:24px;">No student records found in database.</td></tr>`;
-                    return;
-                }
-
-                const students = [];
-                snap.forEach(docSnap => {
-                    students.push({ id: docSnap.id, ...docSnap.data() });
-                });
-
-                students.sort((a, b) => {
-                    const regA = formatRegNo(a.regNo) || '';
-                    const regB = formatRegNo(b.regNo) || '';
-                    return regA.localeCompare(regB, undefined, { numeric: true });
-                });
-
-                tbody.innerHTML = students.map(s => `
-                    <tr style="cursor:pointer;" title="Click to inspect full details for ${s.id}" onclick="inspectStudentByRoll('${s.id}')">
-                        <td><strong>${s.id}</strong></td>
-                        <td>${formatRegNo(s.regNo) || '—'}</td>
-                        <td>${s.fullName || '—'}</td>
-                        <td>${s.batch || '—'}</td>
-                        <td>${s.cgpa ?? '—'}</td>
-                        <td>${s.attendance != null ? s.attendance + '%' : '—'}</td>
-                        <td>${s.accommodation || '—'}</td>
-                    </tr>
-                `).join('');
-
-                showToast(`✅ Loaded ${students.length} student records. Click any row to view complete details.`, 'success');
-            } catch (err) {
-                console.error('[ViewAll]', err);
-                tbody.innerHTML = `<tr><td colspan="7" style="color:var(--danger);text-align:center;padding:20px;">${err.message}</td></tr>`;
-                showToast('❌ Failed: ' + err.message, 'error');
-            }
-        };
-
-
-
-        /* ═══════════════════════════════════════════════════════════
-         * §19. DANGER ZONE: GLOBAL MARKS PHASE PURGE
-         *
-         * Uses Firestore's deleteField() primitive executed via
-         * writeBatch (max 400 ops/batch) to atomically remove an
-         * entire evaluation phase map from EVERY student document.
-         * ═══════════════════════════════════════════════════════════ */
-
-        window.updatePurgeHint = (phaseValue) => {
-            document.getElementById('purgeConfirmHint').textContent = phaseValue
-                ? `DELETE ${phaseValue.toUpperCase()}`
-                : 'DELETE {PHASE}';
-        };
-
-        window.runGlobalPurge = async () => {
-            const phase = document.getElementById('purgePhaseSel').value;
-            if (!phase) { showToast('Select a phase to purge.', 'error'); return; }
-
-            const expected = `DELETE ${phase.toUpperCase()}`;
-            const typed = document.getElementById('purgeConfirmInput').value.trim();
-
-            if (typed !== expected) {
-                showToast(`❌ Confirmation must be exactly: ${expected}`, 'error');
-                return;
-            }
-
-            showToast(`☠ Purging "${phase.toUpperCase()}" from all student records…`, 'warning');
-
-            try {
-                const snap = await getDocs(collection(db, 'students'));
-                if (snap.empty) { showToast('No student records found.', 'info'); return; }
-
-                const allDocs = snap.docs;
-                const BATCH_SZ = 400; // Stay well under Firestore's 500 op/batch limit
-                let purgedCount = 0;
-
-                for (let i = 0; i < allDocs.length; i += BATCH_SZ) {
-                    const batch = writeBatch(db);
-                    const chunk = allDocs.slice(i, i + BATCH_SZ);
-                    chunk.forEach(d => {
-                        // deleteField() removes the marks.{phase} sub-map atomically
+        }; marks.{phase} sub-map atomically
                         batch.update(d.ref, { [`marks.${phase}`]: deleteField() });
                     });
                     await batch.commit();
@@ -2090,116 +1954,7 @@
             }
         };
 
-        /* ═══════════════════════════════════════════════════════════
-         * §20b. DANGER ZONE: Bulk Student Deletion via CSV / Excel
-         * Matches regNo (or rollNo), verifies DOB, and deletes matched records.
-         * ═══════════════════════════════════════════════════════════ */
-        window.runBulkDeleteStudents = async () => {
-            const file = currentFiles['bulkDelete'];
-            if (!file) { showToast('Select a CSV or Excel file first.', 'error'); return; }
 
-            showToast('☠ Processing bulk student deletion file…', 'warning');
-            const container = document.getElementById('bulkDeleteResult');
-            container.innerHTML = '<p style="color:var(--text-secondary);">⏳ Parsing file &amp; verifying student DOB matches…</p>';
-
-            try {
-                const rows = await parseSheetFile(file);
-                if (!rows.length) { showToast('File is empty.', 'error'); container.innerHTML = ''; return; }
-
-                const firstRow = rows[0];
-                const headers = Object.keys(firstRow).map(h => h.trim().toLowerCase());
-                const hasIdCol = headers.includes('regno') || headers.includes('rollno');
-                const hasDobCol = headers.includes('dob');
-
-                if (!hasIdCol || !hasDobCol) {
-                    showToast('❌ File must contain "regNo" (or "rollNo") and "dob" columns.', 'error');
-                    container.innerHTML = `<div class="result-rejected-list">❌ File missing mandatory columns: regNo (or rollNo) and dob</div>`;
-                    return;
-                }
-
-                const regNoMap = await buildRegNoMap();
-                const stats = { deleted: 0, mismatchDob: 0, notFound: 0, total: rows.length };
-                const log = [];
-
-                for (const [i, row] of rows.entries()) {
-                    const rawId = formatRegNo(row['regNo'] || row['regno'] || row['rollNo'] || row['rollno']);
-                    const fileDob = row['dob'] || row['DOB'];
-
-                    if (!rawId || !fileDob) {
-                        stats.notFound++;
-                        log.push(`Row ${i + 2}: ❌ REJECTED — Missing regNo or dob in file row`);
-                        continue;
-                    }
-
-                    // Resolve Firestore docId
-                    let docId = regNoMap[rawId] || regNoMap[rawId.toUpperCase()];
-                    if (!docId) {
-                        try {
-                            const q = query(collection(db, 'students'), where('regNo', '==', rawId));
-                            const qSnap = await getDocs(q);
-                            if (!qSnap.empty) docId = qSnap.docs[0].id;
-                            else docId = rawId;
-                        } catch (e) { docId = rawId; }
-                    }
-
-                    try {
-                        const docRef = doc(db, 'students', docId);
-                        const docSnap = await getDoc(docRef);
-
-                        if (!docSnap.exists()) {
-                            stats.notFound++;
-                            log.push(`Row ${i + 2} (${rawId}): ❌ NOT FOUND in database`);
-                            continue;
-                        }
-
-                        const dbDob = docSnap.data().dob;
-                        if (normalizeDate(dbDob) !== normalizeDate(fileDob)) {
-                            stats.mismatchDob++;
-                            log.push(`Row ${i + 2} (${rawId}): ⚠ DOB MISMATCH — File DOB (${fileDob}) does not match DB (${dbDob})`);
-                            continue;
-                        }
-
-                        // Delete document from Firestore
-                        await deleteDoc(docRef);
-                        stats.deleted++;
-                        log.push(`Row ${i + 2} (${docId}): ✅ DELETED successfully`);
-
-                        // Purge from localStorage cache
-                        try {
-                            const rawCache = localStorage.getItem('studentMarksDB');
-                            if (rawCache) {
-                                const cacheObj = JSON.parse(rawCache);
-                                if (cacheObj[rawId]) delete cacheObj[rawId];
-                                if (cacheObj[docId]) delete cacheObj[docId];
-                                localStorage.setItem('studentMarksDB', JSON.stringify(cacheObj));
-                            }
-                        } catch (e) { }
-
-                    } catch (delErr) {
-                        stats.notFound++;
-                        log.push(`Row ${i + 2} (${rawId}): ❌ DELETE ERROR — ${delErr.message}`);
-                    }
-                }
-
-                refreshAdminUI('delete');
-                container.innerHTML = `
-                    <div class="result-stats" style="margin-top:10px;">
-                        <span class="stat-badge stat-ok">✅ ${stats.deleted} Deleted</span>
-                        <span class="stat-badge stat-err">⚠ ${stats.mismatchDob} DOB Mismatch</span>
-                        <span class="stat-badge stat-err">❌ ${stats.notFound} Not Found / Rejected</span>
-                        <span class="stat-badge stat-total">📁 ${stats.total} Total Rows</span>
-                    </div>
-                    ${log.length ? `<div class="result-rejected-list" style="max-height:200px;overflow-y:auto;margin-top:10px;">${log.map(l => `<div>${l}</div>`).join('')}</div>` : ''}
-                `;
-
-                showToast(`🗑 Bulk Deletion Complete: ${stats.deleted} deleted, ${stats.mismatchDob} DOB mismatches.`, stats.deleted > 0 ? 'success' : 'warning');
-
-            } catch (err) {
-                console.error('[Bulk Delete]', err);
-                showToast('❌ Bulk delete failed: ' + err.message, 'error');
-                container.innerHTML = `<p style="color:var(--danger);">❌ Error: ${err.message}</p>`;
-            }
-        };
 
         /* ═══════════════════════════════════════════════════════════
          * §21. DATA QUALITY & MISSING ATTRIBUTE AUDIT NOTIFICATION ENGINE
