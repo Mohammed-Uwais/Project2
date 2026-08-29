@@ -629,6 +629,29 @@
             return { headers, rows };
         }
 
+        /**
+         * Universal file parser for CSV, .xlsx, and .xls files.
+         * Returns an array of JSON row objects.
+         */
+        async function parseSheetFile(file) {
+            if (!file) return [];
+            const fileName = file.name.toLowerCase();
+
+            if (fileName.endsWith('.csv')) {
+                const text = await readFileAsText(file);
+                const { headers, rows } = parseCSV(text);
+                return rows;
+            } else {
+                if (typeof XLSX === 'undefined') throw new Error('SheetJS library (XLSX) is not loaded.');
+                const data = await file.arrayBuffer();
+                const workbook = XLSX.read(data, { type: 'array' });
+                const firstSheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[firstSheetName];
+                const rawJson = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+                return rawJson;
+            }
+        }
+
         /* ═══════════════════════════════════════════════════════════
          * SheetJS Matrix Excel Parser Engine
          * ═══════════════════════════════════════════════════════════ */
