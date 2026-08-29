@@ -1892,40 +1892,34 @@
                 showToast(`✅ Record "${rollNo}" updated successfully.`, 'success');
                 refreshAdminUI('update');
             } catch (err) {
-                console.error('[Update]', err                refreshAdminUI('delete');
-            } catch (err) {
-                console.error('[Danger Delete]', err);
-                showToast('❌ Delete failed: ' + err.message, 'error');
+                console.error('[Update]', err);
+                showToast('❌ Update failed: ' + err.message, 'error');
             }
-        }; marks.{phase} sub-map atomically
-                        batch.update(d.ref, { [`marks.${phase}`]: deleteField() });
-                    });
-                    await batch.commit();
-                    purgedCount += chunk.length;
-                }
+        };
 
-                // Also clear purged phase from localStorage cache
-                try {
-                    const raw = localStorage.getItem('studentMarksDB');
-                    if (raw) {
-                        const dbMap = JSON.parse(raw);
-                        for (const rNo in dbMap) {
-                            if (dbMap[rNo] && dbMap[rNo][phase]) {
-                                delete dbMap[rNo][phase];
-                            }
-                        }
-                        localStorage.setItem('studentMarksDB', JSON.stringify(dbMap));
-                    }
-                } catch (e) { }
+        // ── DELETE (manual form) ────────────────────────────────────
+        window.manualDelete = async () => {
+            const rollNo = document.getElementById('del_rollNo').value.trim().toUpperCase();
+            const dob = document.getElementById('del_dob').value;
 
-                showToast(`✅ Purge complete: "${phase.toUpperCase()}" removed from ${purgedCount} records.`, 'success');
-                document.getElementById('purgeConfirmInput').value = '';
-                document.getElementById('purgePhaseSel').value = '';
-                document.getElementById('purgeConfirmHint').textContent = 'DELETE {PHASE}';
+            if (!rollNo || !dob) {
+                showToast('Both Roll No and DOB are required to delete a record.', 'error');
+                return;
+            }
 
+            try {
+                const ref = doc(db, 'students', rollNo);
+                const snap = await getDoc(ref);
+
+                if (!snap.exists()) { showToast(`❌ Roll No "${rollNo}" not found.`, 'error'); return; }
+                if (normalizeDate(snap.data().dob) !== normalizeDate(dob)) { showToast('❌ DOB verification failed.', 'error'); return; }
+
+                await deleteDoc(ref);
+                showToast(`✅ Student "${rollNo}" deleted.`, 'success');
+                refreshAdminUI('delete');
             } catch (err) {
-                console.error('[Danger Zone]', err);
-                showToast('❌ Purge failed: ' + err.message, 'error');
+                console.error('[Delete]', err);
+                showToast('❌ Delete failed: ' + err.message, 'error');
             }
         };
 
