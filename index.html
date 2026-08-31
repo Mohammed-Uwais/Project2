@@ -1,12 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Student Information System — Secure student login portal for AI & Data Science department.">
+    <meta name="description"
+        content="Student Information System — Secure student login portal for AI & Data Science department.">
     <title>Student Portal — Secure Login</title>
     <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
 
     <!-- ── Login Card ── -->
@@ -19,7 +22,8 @@
         <form id="studentLoginForm" novalidate>
             <div class="input-group">
                 <label for="loginRollNo">Roll Number</label>
-                <input type="text" id="loginRollNo" placeholder="e.g., 24AD010" required autocomplete="off" spellcheck="false">
+                <input type="text" id="loginRollNo" placeholder="e.g., 24AD010" required autocomplete="off"
+                    spellcheck="false">
             </div>
 
             <div class="input-group">
@@ -44,19 +48,19 @@
 
     <!-- ── Firebase Module: Student Authentication Engine ── -->
     <script type="module">
-        import { initializeApp }             from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-app.js";
         import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-firestore.js";
-        import { firebaseConfig }            from "./firebase-config.js";
+        import { firebaseConfig } from "./firebase-config.js";
 
         const app = initializeApp(firebaseConfig);
-        const db  = getFirestore(app);
+        const db = getFirestore(app);
 
         /* ─────────────────────────────────────────────────────────
          * DOM References
          * ───────────────────────────────────────────────────────── */
-        const form      = document.getElementById('studentLoginForm');
+        const form = document.getElementById('studentLoginForm');
         const submitBtn = document.getElementById('loginSubmitBtn');
-        const errorEl   = document.getElementById('loginError');
+        const errorEl = document.getElementById('loginError');
 
         /* ─────────────────────────────────────────────────────────
          * Student Login Handler
@@ -67,12 +71,12 @@
             e.preventDefault();
 
             // Clear previous errors
-            errorEl.innerText  = '';
+            errorEl.innerText = '';
             submitBtn.textContent = 'Verifying…';
             submitBtn.disabled = true;
 
             const rollNo = document.getElementById('loginRollNo').value.trim().toUpperCase();
-            const dob    = document.getElementById('loginDob').value;
+            const dob = document.getElementById('loginDob').value;
 
             if (!rollNo) {
                 errorEl.innerText = '⚠ Please enter your Roll Number.';
@@ -81,7 +85,7 @@
             }
 
             try {
-                const docRef  = doc(db, 'students', rollNo);
+                const docRef = doc(db, 'students', rollNo);
                 const docSnap = await getDoc(docRef);
 
                 if (!docSnap.exists()) {
@@ -109,12 +113,12 @@
                     return clean;
                 }
 
-                const dbDob    = normalizeDate(student.dob);
+                const dbDob = normalizeDate(student.dob);
                 const inputDob = normalizeDate(dob);
 
                 if (dbDob && dbDob === inputDob) {
                     // ── Authentication success: persist session tokens ──
-                    sessionStorage.setItem('isLoggedIn',   'true');
+                    sessionStorage.setItem('isLoggedIn', 'true');
                     sessionStorage.setItem('activeRollNo', rollNo);
                     // Redirect to the student SPA dashboard
                     window.location.href = 'student-dashboard.html';
@@ -132,8 +136,9 @@
 
         function resetButton() {
             submitBtn.textContent = 'Verify & Enter';
-            submitBtn.disabled    = false;
+            submitBtn.disabled = false;
         }
     </script>
 </body>
+
 </html>

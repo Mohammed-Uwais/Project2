@@ -1972,8 +1972,87 @@
         };
 
         /* ═══════════════════════════════════════════════════════════
-         * §20. DANGER ZONE: Individual Student Delete
+         * §20. DANGER ZONE: Global Phase Purge & Student Delete
          * ═══════════════════════════════════════════════════════════ */
+        window.updatePurgeHint = (phaseKey) => {
+            const hintEl = document.getElementById('purgeConfirmHint');
+            const inputEl = document.getElementById('purgeConfirmInput');
+            if (phaseKey && phaseKey.trim()) {
+                const target = phaseKey.trim().toUpperCase();
+                if (hintEl) hintEl.textContent = `DELETE ${target}`;
+                if (inputEl) inputEl.placeholder = `Type DELETE ${target} exactly…`;
+            } else {
+                if (hintEl) hintEl.textContent = 'DELETE {PHASE}';
+                if (inputEl) inputEl.placeholder = 'Type confirmation phrase exactly…';
+            }
+        };
+
+        // Attach event listener on DOM load to guarantee hint updates when dropdown changes
+        document.addEventListener('DOMContentLoaded', () => {
+            const sel = document.getElementById('purgePhaseSel');
+            if (sel) {
+                sel.addEventListener('change', (e) => window.updatePurgeHint(e.target.value));
+                if (sel.value) window.updatePurgeHint(sel.value);
+            }
+        });
+
+        window.runGlobalPurge = async () => {
+            const phaseSelect = document.getElementById('purgePhaseSel');
+            const confirmInput = document.getElementById('purgeConfirmInput');
+
+            const phaseKey = phaseSelect ? phaseSelect.value.trim() : '';
+            const confirmText = confirmInput ? confirmInput.value.trim() : '';
+
+            if (!phaseKey) {
+                alert('Please select an evaluation phase to purge.');
+                return;
+            }
+
+            const expectedConfirm = `DELETE ${phaseKey.toUpperCase()}`;
+            
+            // Flexible case-insensitive verification (e.g. "DELETE CT1" or "delete ct1")
+            if (!confirmText || confirmText.toUpperCase() !== expectedConfirm) {
+                alert(`Security Verification Failed!\n\nYou must type "${expectedConfirm}" into the confirmation box.\n(You entered: "${confirmText}")`);
+                return;
+            }
+
+            const isConfirmed = confirm(
+                `⚠️ DANGER: ARE YOU ABSOLUTELY SURE?\n\nThis action will PERMANENTLY ERASE evaluation phase "${phaseKey.toUpperCase()}" for ALL students in the database.\n\nThis operation cannot be undone!`
+            );
+
+            if (!isConfirmed) return;
+
+            try {
+                const studentsSnap = await getDocs(collection(db, 'students'));
+                if (studentsSnap.empty) {
+                    alert('No student records found in database.');
+                    return;
+                }
+
+                // Delete nested marks map field across all student documents
+                const updatePromises = studentsSnap.docs.map(docSnap => {
+                    const docRef = doc(db, 'students', docSnap.id);
+                    return updateDoc(docRef, {
+                        [`marks.${phaseKey}`]: deleteField()
+                    });
+                });
+
+                await Promise.all(updatePromises);
+
+                alert(`✅ Global Purge Complete!\n\nSuccessfully deleted marks phase "${phaseKey.toUpperCase()}" across ${studentsSnap.docs.length} student record(s).`);
+
+                // Reset confirmation inputs & UI state
+                if (confirmInput) confirmInput.value = '';
+                if (phaseSelect) phaseSelect.value = '';
+                window.updatePurgeHint('');
+                if (typeof refreshAdminUI === 'function') refreshAdminUI('purge');
+
+            } catch (err) {
+                console.error('[Global Purge Error]', err);
+                alert(`❌ Failed to execute Global Marks Phase Purge: ${err.message}`);
+            }
+        };
+
         window.dangerDeleteStudent = async () => {
             const rollNo = document.getElementById('dz_rollNo').value.trim().toUpperCase();
             const dob = document.getElementById('dz_dob').value;

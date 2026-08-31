@@ -341,38 +341,38 @@
                             <tr>
                                 <th class="subj-col">Subject</th>
                                 ${activeTestKeys.map(k => {
-                                    const keyLower = k.toLowerCase();
-                                    const meta = TEST_TYPES_META[keyLower] || { label: k.toUpperCase(), cssClass: 'phase-ct1' };
-                                    return `
+                const keyLower = k.toLowerCase();
+                const meta = TEST_TYPES_META[keyLower] || { label: k.toUpperCase(), cssClass: 'phase-ct1' };
+                return `
                                         <th class="score-col">
                                             <span class="test-badge ${meta.cssClass}">${meta.label}</span>
                                         </th>
                                     `;
-                                }).join('')}
+            }).join('')}
                             </tr>
                         </thead>
                         <tbody>
                             ${subjectsList.map(subj => {
-                                return `
+                return `
                                     <tr>
                                         <td class="subj-name"><strong>${subj}</strong></td>
                                         ${activeTestKeys.map(testKey => {
-                                            const phaseScores = marksMap[testKey] || {};
-                                            const score = phaseScores[subj];
-                                            if (score !== undefined && score !== null && score !== '') {
-                                                const pLower = String(testKey).toLowerCase();
-                                                const num = parseFloat(score);
-                                                const isFail = ((pLower === 'ct1' || pLower === 'ct2') && num < 15) ||
-                                                               ((pLower === 'cat1' || pLower === 'cat2') && num < 30);
-                                                const failClass = isFail ? 'score-fail' : '';
-                                                return `<td class="score-val ${failClass}">${score}</td>`;
-                                            } else {
-                                                return `<td class="score-empty">—</td>`;
-                                            }
-                                        }).join('')}
+                    const phaseScores = marksMap[testKey] || {};
+                    const score = phaseScores[subj];
+                    if (score !== undefined && score !== null && score !== '') {
+                        const pLower = String(testKey).toLowerCase();
+                        const num = parseFloat(score);
+                        const isFail = ((pLower === 'ct1' || pLower === 'ct2') && num < 15) ||
+                            ((pLower === 'cat1' || pLower === 'cat2') && num < 30);
+                        const failClass = isFail ? 'score-fail' : '';
+                        return `<td class="score-val ${failClass}">${score}</td>`;
+                    } else {
+                        return `<td class="score-empty">—</td>`;
+                    }
+                }).join('')}
                                     </tr>
                                 `;
-                            }).join('')}
+            }).join('')}
                         </tbody>
                     </table>
                 </div>
