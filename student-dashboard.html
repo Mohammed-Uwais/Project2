@@ -427,22 +427,25 @@
 
                 const studentData = studentSnap.data();
                 const firestoreMarks = studentData.marks || {};
-                let marksMap = firestoreMarks;
 
-                // Deep merge with localStorage (Firestore scores strictly override local cache)
+                // Cloud Firestore is the strict authoritative source of truth.
+                // Filter and keep only valid evaluation phase maps (ignoring non-phase profile keys)
+                const marksMap = {};
+                const nonPhaseKeys = new Set(['parentName', 'parentNumber', 'phoneNumber', 'photoUrl', 'address', 'dob']);
+
+                for (const phaseKey in firestoreMarks) {
+                    if (!nonPhaseKeys.has(phaseKey) && typeof firestoreMarks[phaseKey] === 'object' && firestoreMarks[phaseKey] !== null) {
+                        marksMap[phaseKey] = firestoreMarks[phaseKey];
+                    }
+                }
+
+                // Synchronize local cache so purged phases do not persist offline
                 try {
                     const rawLocal = localStorage.getItem('studentMarksDB');
                     if (rawLocal) {
                         const dbMap = JSON.parse(rawLocal);
-                        const localData = dbMap[activeRollNo];
-                        if (localData && typeof localData === 'object') {
-                            const merged = {};
-                            const allPhases = new Set([...Object.keys(localData), ...Object.keys(firestoreMarks)]);
-                            for (const ph of allPhases) {
-                                merged[ph] = Object.assign({}, localData[ph] || {}, firestoreMarks[ph] || {});
-                            }
-                            marksMap = merged;
-                        }
+                        dbMap[activeRollNo] = marksMap;
+                        localStorage.setItem('studentMarksDB', JSON.stringify(dbMap));
                     }
                 } catch (e) { }
 

@@ -2045,6 +2045,24 @@
 
                 await Promise.all(updatePromises);
 
+                // Clear purged phase from local browser storage cache as well
+                try {
+                    const rawLocal = localStorage.getItem('studentMarksDB');
+                    if (rawLocal) {
+                        const dbMap = JSON.parse(rawLocal);
+                        for (const rNo in dbMap) {
+                            if (dbMap[rNo]) {
+                                for (const ph in dbMap[rNo]) {
+                                    if (ph.toLowerCase() === phaseKey.toLowerCase()) {
+                                        delete dbMap[rNo][ph];
+                                    }
+                                }
+                            }
+                        }
+                        localStorage.setItem('studentMarksDB', JSON.stringify(dbMap));
+                    }
+                } catch (e) { }
+
                 alert(`✅ Global Purge Complete!\n\nSuccessfully deleted marks phase "${phaseKey.toUpperCase()}" across ${studentsSnap.docs.length} student record(s).`);
 
                 // Reset confirmation inputs & UI state
