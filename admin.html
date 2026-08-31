@@ -1987,14 +1987,20 @@
             }
         };
 
-        // Attach event listener on DOM load to guarantee hint updates when dropdown changes
-        document.addEventListener('DOMContentLoaded', () => {
+        // Immediately bind purge listener to handle ES Module execution timing safely
+        function initPurgeListeners() {
             const sel = document.getElementById('purgePhaseSel');
             if (sel) {
                 sel.addEventListener('change', (e) => window.updatePurgeHint(e.target.value));
                 if (sel.value) window.updatePurgeHint(sel.value);
             }
-        });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initPurgeListeners);
+        } else {
+            initPurgeListeners();
+        }
 
         window.runGlobalPurge = async () => {
             const phaseSelect = document.getElementById('purgePhaseSel');
