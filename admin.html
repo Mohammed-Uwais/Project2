@@ -309,7 +309,7 @@
                             style="font-size:13px;color:var(--text-secondary);font-weight:600;display:block;margin-bottom:8px;">
                             Evaluation Phase
                         </label>
-                        <select id="marksPhaseSelect" class="phase-select-inline">
+                        <select id="marksPhaseSelect" class="phase-select-inline" onchange="toggleCustomPhaseInput('marks', this.value)">
                             <option value="">— Select Test Type —</option>
                             <option value="ct1">CT1 — Concept Test I</option>
                             <option value="cat1">CAT1 — Continuous Assessment Test I</option>
@@ -318,7 +318,9 @@
                             <option value="cat2">CAT2 — Continuous Assessment Test II</option>
                             <option value="as2">AS2 — Assignment II</option>
                             <option value="total">TOTAL — Overall Total Marks</option>
+                            <option value="custom">➕ Other / Custom Phase…</option>
                         </select>
+                        <input type="text" id="marksCustomPhaseInput" placeholder="Enter custom phase name (e.g. quiz1, midterm, project1)…" style="display:none;margin-top:10px;width:100%;padding:10px 14px;border-radius:var(--radius-md);border:1px solid var(--glass-border);background:rgba(0,0,0,0.3);color:#fff;font-size:14px;">
                     </div>
                     <div class="csv-schema-hint">
                         <code>Required columns: regNo, [SUBJECT_1], [SUBJECT_2], … </code>
@@ -372,7 +374,7 @@
                         </label>
                         <select id="purgePhaseSel" class="phase-select-inline"
                             style="background:rgba(255,69,58,0.05);border-color:rgba(255,69,58,0.3);color:var(--danger);"
-                            onchange="updatePurgeHint(this.value)">
+                            onchange="toggleCustomPhaseInput('purge', this.value)">
                             <option value="">— Select Phase —</option>
                             <option value="ct1">CT1 — Concept Test I</option>
                             <option value="cat1">CAT1 — Continuous Assessment Test I</option>
@@ -381,7 +383,9 @@
                             <option value="cat2">CAT2 — Continuous Assessment Test II</option>
                             <option value="as2">AS2 — Assignment II</option>
                             <option value="total">TOTAL — Overall Total Marks</option>
+                            <option value="custom">⚡ Other / Custom Phase…</option>
                         </select>
+                        <input type="text" id="purgeCustomPhaseInput" placeholder="Enter custom phase key to purge (e.g. quiz1, midterm)…" style="display:none;margin-top:10px;width:100%;padding:10px 14px;border-radius:var(--radius-md);border:1px solid rgba(255,69,58,0.3);background:rgba(255,69,58,0.05);color:var(--danger);font-size:14px;" oninput="updatePurgeHint(this.value)">
                     </div>
 
                     <label class="confirm-input-label">
@@ -999,6 +1003,29 @@
                         photoUrl: row['photoUrl'] || '',
                     };
 
+                    // Ingest any arbitrary dynamic custom profile columns
+                    const KNOWN_CSV_KEYS = new Set([
+                        'regno', 'registerno', 'reg_no', 'register_no', 'reg no',
+                        'rollno', 'roll_no', 'roll no',
+                        'fullname', 'full_name', 'name', 'studentname', 'student_name',
+                        'dob', 'dateofbirth', 'date_of_birth',
+                        'cgpa', 'attendance', 'accommodation', 'address',
+                        'parentname', 'parentnumber', 'phonenumber', 'photourl',
+                        'sno', 'slno', 's_no', 'sl_no', 'id', 'batch', 'batchinfo',
+                        'batch_info', 'batchyear', 'batch_year', 'marks'
+                    ]);
+
+                    for (const col in row) {
+                        const normCol = col.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+                        if (!KNOWN_CSV_KEYS.has(normCol)) {
+                            const valStr = String(row[col] ?? '').trim();
+                            if (valStr !== '') {
+                                const num = parseFloat(valStr);
+                                payload[col] = (!isNaN(num) && /^-?\d+(\.\d+)?$/.test(valStr)) ? num : valStr;
+                            }
+                        }
+                    }
+
                     const missingFields = scanMissingAttributes(payload);
 
                     fullImportStaging.push({
@@ -1207,8 +1234,6 @@
                 const regNoMap = await buildRegNoMap();
 
                 const NUMERIC = new Set(['cgpa', 'attendance']);
-                const FIELDS = ['fullName', 'dob', 'cgpa', 'attendance', 'accommodation',
-                    'address', 'parentName', 'parentNumber', 'phoneNumber', 'photoUrl', 'batch'];
                 const stats = { ok: 0, skipped: 0, errors: 0, total: rows.length };
                 const rejectedList = [];
                 const promises = [];
@@ -1245,12 +1270,21 @@
                         continue;
                     }
 
-                    // Build sparse patch — only include non-empty fields from the CSV
+                    // Build sparse patch — include non-empty standard and arbitrary custom columns
                     const patch = {};
-                    for (const field of FIELDS) {
-                        const val = (row[field] ?? '').trim();
-                        if (val !== '') {
-                            patch[field] = NUMERIC.has(field) ? parseFloat(val) : val;
+                    const EXCLUDE_MERGE_KEYS = new Set([
+                        'regno', 'registerno', 'reg_no', 'register_no', 'reg no',
+                        'rollno', 'roll_no', 'roll no', 'marks'
+                    ]);
+
+                    for (const col in row) {
+                        const normCol = col.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+                        if (!EXCLUDE_MERGE_KEYS.has(normCol)) {
+                            const val = String(row[col] ?? '').trim();
+                            if (val !== '') {
+                                const num = parseFloat(val);
+                                patch[col] = (NUMERIC.has(col) || (!isNaN(num) && /^-?\d+(\.\d+)?$/.test(val))) ? num : val;
+                            }
                         }
                     }
 
@@ -1290,14 +1324,31 @@
             }
         };
 
+        window.toggleCustomPhaseInput = (mode, val) => {
+            if (mode === 'marks') {
+                const inp = document.getElementById('marksCustomPhaseInput');
+                if (inp) inp.style.display = (val === 'custom') ? 'block' : 'none';
+            } else if (mode === 'purge') {
+                const inp = document.getElementById('purgeCustomPhaseInput');
+                if (inp) inp.style.display = (val === 'custom') ? 'block' : 'none';
+                window.updatePurgeHint(val === 'custom' ? (inp ? inp.value : '') : val);
+            }
+        };
+
         /* ═══════════════════════════════════════════════════════════
          * §12. MARKS BULK INGESTION (SheetJS Matrix Excel/CSV Engine)
          * ═══════════════════════════════════════════════════════════ */
         window.runMarksIngestion = async () => {
             if (!marksFile) { showToast('No file selected.', 'error'); return; }
 
-            const phase = document.getElementById('marksPhaseSelect').value;
-            if (!phase) { showToast('Select a test type before ingesting.', 'error'); return; }
+            let phase = document.getElementById('marksPhaseSelect').value;
+            if (phase === 'custom') {
+                const customInp = document.getElementById('marksCustomPhaseInput')?.value.trim();
+                if (!customInp) { showToast('Please enter a custom phase name.', 'error'); return; }
+                phase = customInp.toLowerCase().replace(/[^a-z0-9_]/g, '');
+            }
+
+            if (!phase) { showToast('Select or enter a test type before ingesting.', 'error'); return; }
 
             const btn = document.getElementById('marksIngestBtn');
             btn.textContent = '⏳ Ingesting SheetJS Matrix…';
@@ -1448,9 +1499,10 @@
                 if (typeof val === 'object' && val !== null) {
                     const entries = Object.entries(val);
                     if (entries.length === 0) continue;
+                    const customPhaseLabel = String(key).replace(/([a-zA-Z])(\d)/g, '$1 $2').replace(/(\d)([a-zA-Z])/g, '$1 $2').replace(/[-_]/g, ' ').toUpperCase().trim();
                     marksHtml += `
                     <div class="inspector-phase-block">
-                        <span class="inspector-phase-label phase-badge phase-ct1">${key.toUpperCase()}</span>
+                        <span class="inspector-phase-label phase-badge phase-custom">${customPhaseLabel}</span>
                         <table class="inspector-table" style="margin-top:10px;">
                             <thead><tr><th>Subject</th><th>Score</th></tr></thead>
                             <tbody>
@@ -1495,6 +1547,19 @@
             </p>`;
             }
 
+            const FIXED_DRAWER_KEYS = new Set([
+                'rollNo', 'regNo', 'fullName', 'batch', 'dob', 'cgpa', 'attendance',
+                'accommodation', 'address', 'parentName', 'parentNumber', 'phoneNumber',
+                'photoUrl', 'marks'
+            ]);
+            let drawerCustomAttrs = '';
+            for (const [k, v] of Object.entries(data)) {
+                if (!FIXED_DRAWER_KEYS.has(k) && v !== undefined && v !== null && String(v).trim() !== '') {
+                    const fmtLabel = k.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[-_]/g, ' ').split(' ').filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+                    drawerCustomAttrs += `✨ ${fmtLabel}: <strong>${v}</strong><br>`;
+                }
+            }
+
             const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(data.fullName || rollNo)}&background=6c5ce7&color=fff&size=128`;
             const avatarUrl = (data.photoUrl && data.photoUrl.trim()) ? data.photoUrl.trim() : fallbackAvatar;
 
@@ -1518,7 +1583,8 @@
                         🏠 Accommodation: <strong>${data.accommodation || '—'}</strong><br>
                         📞 Student Phone: <strong>${data.phoneNumber || '—'}</strong><br>
                         👨 Parent: <strong>${data.parentName || '—'} (${data.parentNumber || '—'})</strong><br>
-                        📍 Address: <strong>${data.address || '—'}</strong>
+                        📍 Address: <strong>${data.address || '—'}</strong><br>
+                        ${drawerCustomAttrs}
                     </p>
                 </div>
             </div>
@@ -1977,8 +2043,13 @@
         window.updatePurgeHint = (phaseKey) => {
             const hintEl = document.getElementById('purgeConfirmHint');
             const inputEl = document.getElementById('purgeConfirmInput');
-            if (phaseKey && phaseKey.trim()) {
-                const target = phaseKey.trim().toUpperCase();
+            let targetKey = phaseKey;
+            if (phaseKey === 'custom') {
+                const customInp = document.getElementById('purgeCustomPhaseInput');
+                targetKey = customInp ? customInp.value.trim() : '';
+            }
+            if (targetKey && targetKey.trim()) {
+                const target = targetKey.trim().toUpperCase();
                 if (hintEl) hintEl.textContent = `DELETE ${target}`;
                 if (inputEl) inputEl.placeholder = `Type DELETE ${target} exactly…`;
             } else {
@@ -2006,11 +2077,16 @@
             const phaseSelect = document.getElementById('purgePhaseSel');
             const confirmInput = document.getElementById('purgeConfirmInput');
 
-            const phaseKey = phaseSelect ? phaseSelect.value.trim() : '';
+            let phaseKey = phaseSelect ? phaseSelect.value.trim() : '';
+            if (phaseKey === 'custom') {
+                const customInp = document.getElementById('purgeCustomPhaseInput');
+                phaseKey = customInp ? customInp.value.trim().toLowerCase() : '';
+            }
+
             const confirmText = confirmInput ? confirmInput.value.trim() : '';
 
             if (!phaseKey) {
-                alert('Please select an evaluation phase to purge.');
+                alert('Please select or enter an evaluation phase to purge.');
                 return;
             }
 

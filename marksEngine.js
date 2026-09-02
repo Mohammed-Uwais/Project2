@@ -235,8 +235,11 @@ export function renderProgressiveMarksTable(container, marksMap) {
                     <tr>
                         <th class="subj-col">Subject</th>
                         ${activeTestKeys.map(k => {
-                            const keyLower = k.toLowerCase();
-                            const meta = TEST_TYPES[keyLower] || { label: k.toUpperCase(), cssClass: 'phase-ct1' };
+                            const keyLower = String(k).toLowerCase();
+                            const meta = TEST_TYPES[keyLower] || {
+                                label: String(k).replace(/([a-zA-Z])(\d)/g, '$1 $2').replace(/(\d)([a-zA-Z])/g, '$1 $2').replace(/[-_]/g, ' ').toUpperCase().trim(),
+                                cssClass: 'phase-custom'
+                            };
                             return `
                                 <th class="score-col">
                                     <span class="test-badge ${meta.cssClass}">${meta.label}</span>

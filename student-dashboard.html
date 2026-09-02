@@ -341,14 +341,17 @@
                             <tr>
                                 <th class="subj-col">Subject</th>
                                 ${activeTestKeys.map(k => {
-                const keyLower = k.toLowerCase();
-                const meta = TEST_TYPES_META[keyLower] || { label: k.toUpperCase(), cssClass: 'phase-ct1' };
-                return `
+                                    const keyLower = String(k).toLowerCase();
+                                    const meta = TEST_TYPES_META[keyLower] || {
+                                        label: String(k).replace(/([a-zA-Z])(\d)/g, '$1 $2').replace(/(\d)([a-zA-Z])/g, '$1 $2').replace(/[-_]/g, ' ').toUpperCase().trim(),
+                                        cssClass: 'phase-custom'
+                                    };
+                                    return `
                                         <th class="score-col">
                                             <span class="test-badge ${meta.cssClass}">${meta.label}</span>
                                         </th>
                                     `;
-            }).join('')}
+                                }).join('')}
                             </tr>
                         </thead>
                         <tbody>
@@ -521,6 +524,35 @@
                 document.getElementById('viewParentName').innerText = d.parentName || '—';
                 document.getElementById('viewParentPhone').innerText = d.parentNumber || '—';
                 document.getElementById('viewAddress').innerText = d.address || '—';
+
+                // Dynamic Custom Profile Attributes (MongoDB-like non-fixed fields)
+                function formatAttributeLabel(key) {
+                    if (!key) return '';
+                    let s = String(key).replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[-_]/g, ' ');
+                    return s.split(' ').filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+                }
+
+                const FIXED_PROFILE_KEYS = new Set([
+                    'rollNo', 'regNo', 'fullName', 'batch', 'dob', 'cgpa', 'attendance',
+                    'accommodation', 'address', 'parentName', 'parentNumber', 'phoneNumber',
+                    'photoUrl', 'marks'
+                ]);
+
+                const infoList = document.getElementById('studentInfoList');
+                infoList.querySelectorAll('.custom-attr').forEach(el => el.remove());
+
+                for (const key in d) {
+                    if (!FIXED_PROFILE_KEYS.has(key) && d[key] !== undefined && d[key] !== null && String(d[key]).trim() !== '') {
+                        const li = document.createElement('li');
+                        li.className = 'info-item custom-attr';
+                        const formattedLabel = formatAttributeLabel(key);
+                        li.innerHTML = `
+                            <span class="info-label">✨ ${formattedLabel}</span>
+                            <span class="info-value">${d[key]}</span>
+                        `;
+                        infoList.appendChild(li);
+                    }
+                }
 
                 // Reveal tab navigation after data loads successfully
                 document.getElementById('tabNav').style.display = 'flex';
