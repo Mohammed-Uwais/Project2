@@ -7,6 +7,7 @@
     <meta name="description" content="Student Information System — Your personal academic dashboard.">
     <title>Student Portal | Dashboard</title>
     <link rel="stylesheet" href="style.css">
+    <script src="theme.js"></script>
 </head>
 
 <body>
@@ -35,7 +36,14 @@
                 </button>
             </nav>
 
-            <button class="btn-logout" id="logoutBtn" aria-label="Logout">Logout</button>
+            <div style="display:flex;align-items:center;gap:12px;">
+                <button class="theme-toggle-btn" onclick="togglePortalTheme()" aria-label="Toggle Light/Dark Theme" title="Toggle Light / Dark Mode">
+                    <span class="theme-icon sun-icon">☀️</span>
+                    <span class="theme-icon moon-icon">🌙</span>
+                    <span class="theme-toggle-thumb"></span>
+                </button>
+                <button class="btn-logout" id="logoutBtn" aria-label="Logout">Logout</button>
+            </div>
         </header>
 
         <!-- ══════════════════════════════════════════════════
@@ -52,7 +60,7 @@
                             alt="Student Photo">
                     </div>
                     <h3 class="profile-name" id="viewName">Loading...</h3>
-                    <p class="profile-dept">AI &amp; Data Science</p>
+                    <p class="profile-dept" id="viewDept">AI &amp; Data Science</p>
                     <span class="badge" id="viewAccommodation">Loading...</span>
                 </div>
 
@@ -92,6 +100,10 @@
                     <li class="info-item">
                         <span class="info-label">🎓 Register No</span>
                         <span class="info-value" id="viewRegNo">--</span>
+                    </li>
+                    <li class="info-item">
+                        <span class="info-label">🏛️ Department</span>
+                        <span class="info-value" id="viewDepartment">--</span>
                     </li>
                     <li class="info-item">
                         <span class="info-label">📆 Batch Year</span>
@@ -253,6 +265,29 @@
         /* ─────────────────────────────────────────────────────────
          * Utility: Format date to "12 Aug 2006"
          * ───────────────────────────────────────────────────────── */
+        const DEPARTMENT_FULL_NAMES = {
+            'AI&DS': 'ARTIFICIAL INTELLIGENCE AND DATA SCIENCE',
+            'AIDS': 'ARTIFICIAL INTELLIGENCE AND DATA SCIENCE',
+            'CSE-A': 'COMPUTER SCIENCE AND ENGINEERING (SECTION A)',
+            'CSEA': 'COMPUTER SCIENCE AND ENGINEERING (SECTION A)',
+            'CSE-B': 'COMPUTER SCIENCE AND ENGINEERING (SECTION B)',
+            'CSEB': 'COMPUTER SCIENCE AND ENGINEERING (SECTION B)',
+            'CSE': 'COMPUTER SCIENCE AND ENGINEERING',
+            'ECE': 'ELECTRONICS AND COMMUNICATION ENGINEERING',
+            'EEE': 'ELECTRICAL AND ELECTRONICS ENGINEERING',
+            'MECH': 'MECHANICAL ENGINEERING',
+            'IT': 'INFORMATION TECHNOLOGY'
+        };
+
+        function resolveDepartmentFullName(deptCode) {
+            if (!deptCode) return 'ARTIFICIAL INTELLIGENCE AND DATA SCIENCE';
+            const clean = String(deptCode).trim().toUpperCase();
+            if (DEPARTMENT_FULL_NAMES[clean]) return DEPARTMENT_FULL_NAMES[clean];
+            const stripped = clean.replace(/[^A-Z0-9]/g, '');
+            if (DEPARTMENT_FULL_NAMES[stripped]) return DEPARTMENT_FULL_NAMES[stripped];
+            return clean;
+        }
+
         function fmtDate(dateStr) {
             if (!dateStr) return '—';
             const norm = normalizeDate(dateStr);
@@ -434,7 +469,7 @@
                 // Cloud Firestore is the strict authoritative source of truth.
                 // Filter and keep only valid evaluation phase maps (ignoring non-phase profile keys)
                 const marksMap = {};
-                const nonPhaseKeys = new Set(['parentName', 'parentNumber', 'phoneNumber', 'photoUrl', 'address', 'dob']);
+                const nonPhaseKeys = new Set(['parentName', 'parentNumber', 'phoneNumber', 'photoUrl', 'address', 'dob', 'department', 'dept', 'batch']);
 
                 for (const phaseKey in firestoreMarks) {
                     if (!nonPhaseKeys.has(phaseKey) && typeof firestoreMarks[phaseKey] === 'object' && firestoreMarks[phaseKey] !== null) {
@@ -503,6 +538,7 @@
                 // Profile Card
                 document.getElementById('viewName').innerText = d.fullName || '—';
                 document.getElementById('viewAccommodation').innerText = d.accommodation || 'Day Scholar';
+                if (document.getElementById('viewDept')) document.getElementById('viewDept').innerText = resolveDepartmentFullName(d.department);
                 // Profile Photo with UI-Avatars Fallback
                 const fallbackAvatar = `https://ui-avatars.com/api/?name=${encodeURIComponent(d.fullName || activeRollNo)}&background=6c5ce7&color=fff&size=128`;
                 const photoImg = document.getElementById('viewPhoto');
@@ -519,6 +555,7 @@
                 document.getElementById('viewFullName').innerText = d.fullName || '—';
                 document.getElementById('viewRollNo').innerText = activeRollNo;
                 document.getElementById('viewRegNo').innerText = formatRegNo(d.regNo);
+                if (document.getElementById('viewDepartment')) document.getElementById('viewDepartment').innerText = resolveDepartmentFullName(d.department);
                 document.getElementById('viewBatch').innerText = d.batch || '—';
                 document.getElementById('viewPhone').innerText = d.phoneNumber || '—';
                 document.getElementById('viewParentName').innerText = d.parentName || '—';
@@ -533,7 +570,7 @@
                 }
 
                 const FIXED_PROFILE_KEYS = new Set([
-                    'rollNo', 'regNo', 'fullName', 'batch', 'dob', 'cgpa', 'attendance',
+                    'rollNo', 'regNo', 'fullName', 'department', 'dept', 'batch', 'dob', 'cgpa', 'attendance',
                     'accommodation', 'address', 'parentName', 'parentNumber', 'phoneNumber',
                     'photoUrl', 'marks'
                 ]);

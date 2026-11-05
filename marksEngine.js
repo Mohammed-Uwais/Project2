@@ -19,6 +19,7 @@ const METADATA_HEADERS = new Set([
     'regno', 'registerno', 'reg_no', 'register_no', 'reg no',
     'rollno', 'roll_no', 'roll no',
     'fullname', 'full_name', 'name', 'studentname', 'student_name',
+    'department', 'dept', 'batch', 'batchyear', 'batch_year',
     'dob', 'dateofbirth', 'date_of_birth',
     'cgpa', 'attendance', 'accommodation', 'address',
     'parentname', 'parentnumber', 'phonenumber', 'photourl',
@@ -29,7 +30,7 @@ const METADATA_HEADERS = new Set([
  * Reads an Excel/CSV file using SheetJS (XLSX), extracts subject scores,
  * and writes/upserts them directly into Firebase Firestore and localStorage.
  */
-export async function parseAndUpsertMatrixExcel(file, testType, db, buildRegNoMap, formatRegNoFn, setDocFn, docFn) {
+export async function parseAndUpsertMatrixExcel(file, testType, db, buildRegNoMap, formatRegNoFn, setDocFn, docFn, injectionMode = 'override', updateDocFn = null) {
     if (!file) throw new Error('No file provided.');
     if (!testType) throw new Error('Please select a test type (e.g. CT1, CAT1, AS1).');
     if (typeof XLSX === 'undefined') throw new Error('SheetJS library (XLSX) is not loaded.');
@@ -121,38 +122,66 @@ export async function parseAndUpsertMatrixExcel(file, testType, db, buildRegNoMa
             continue;
         }
 
-        // 1. Write directly to Firestore: marks.{testType}
-        promises.push(
-            setDocFn(docFn(db, 'students', rollNo), {
-                marks: { [testType]: phaseScores }
-            }, { merge: true })
-                .then(() => {
+        // 1. Write to Firestore based on selected injection strategy mode
+        if (injectionMode === 'insert' && updateDocFn) {
+            // INSERT Mode (Destructive Replace): Complete phase map replacement
+            // Wipes unmentioned past marks for this phase; only uploaded columns persist.
+            promises.push(
+                updateDocFn(docFn(db, 'students', rollNo), {
+                    [`marks.${testType}`]: phaseScores
+                }).catch(async () => {
+                    // Fallback to setDoc with merge if document or marks map does not exist yet
+                    return setDocFn(docFn(db, 'students', rollNo), {
+                        marks: { [testType]: phaseScores }
+                    }, { merge: true });
+                }).then(() => {
                     stats.ok++;
-                    // 2. Sync to localStorage for client-side caching
-                    syncToLocalStorage(rollNo, testType, phaseScores);
-                })
-                .catch(err => {
-                    console.error(`[Matrix Engine] Row ${i + 1} (${rollNo}) write failed:`, err);
+                    // Sync to localStorage as complete phase overwrite
+                    syncToLocalStorage(rollNo, testType, phaseScores, 'insert');
+                }).catch(err => {
+                    console.error(`[Matrix Engine] Row ${i + 1} (${rollNo}) INSERT write failed:`, err);
                     stats.errors++;
                     rejectedList.push(`Row ${i + 1} (${rollNo}): Firestore write error (${err.message})`);
                 })
-        );
+            );
+        } else {
+            // OVERRIDE Mode (Differential Merge): Column-level patch; untouched subjects persist
+            promises.push(
+                setDocFn(docFn(db, 'students', rollNo), {
+                    marks: { [testType]: phaseScores }
+                }, { merge: true })
+                    .then(() => {
+                        stats.ok++;
+                        // Sync to localStorage with Object.assign differential merge
+                        syncToLocalStorage(rollNo, testType, phaseScores, 'override');
+                    })
+                    .catch(err => {
+                        console.error(`[Matrix Engine] Row ${i + 1} (${rollNo}) OVERRIDE write failed:`, err);
+                        stats.errors++;
+                        rejectedList.push(`Row ${i + 1} (${rollNo}): Firestore write error (${err.message})`);
+                    })
+            );
+        }
     }
 
     await Promise.all(promises);
-    return { stats, rejectedList, subjects, testType };
+    return { stats, rejectedList, subjects, testType, injectionMode };
 }
 
 /**
- * LocalStorage cache helper
+ * LocalStorage cache helper supporting both INSERT and OVERRIDE modes
  */
-function syncToLocalStorage(rollNo, testType, phaseScores) {
+function syncToLocalStorage(rollNo, testType, phaseScores, mode = 'override') {
     try {
         const raw = localStorage.getItem('studentMarksDB');
         const dbMap = raw ? JSON.parse(raw) : {};
         if (!dbMap[rollNo]) dbMap[rollNo] = {};
-        if (!dbMap[rollNo][testType]) dbMap[rollNo][testType] = {};
-        Object.assign(dbMap[rollNo][testType], phaseScores);
+        if (mode === 'insert') {
+            dbMap[rollNo][testType] = { ...phaseScores };
+        } else {
+            if (!dbMap[rollNo][testType]) dbMap[rollNo][testType] = {};
+            Object.assign(dbMap[rollNo][testType], phaseScores);
+        }
         localStorage.setItem('studentMarksDB', JSON.stringify(dbMap));
     } catch (e) { }
 }
@@ -276,4 +305,158 @@ export function renderProgressiveMarksTable(container, marksMap) {
     `;
 
     el.innerHTML = tableHtml;
+}
+
+/**
+ * Canonical Department Normalization Engine
+ * Maps raw department inputs (abbreviations, varying cases, whitespace)
+ * into canonical system department strings:
+ * ['AI&DS', 'CSE-A', 'CSE-B', 'ECE', 'EEE', 'MECH', 'IT']
+ *
+ * @param {string} val - Raw department value
+ * @returns {string} Canonical department code
+ */
+export function normalizeDepartment(val) {
+    if (!val) return 'AI&DS';
+    const str = String(val).trim();
+    if (!str) return 'AI&DS';
+
+    const clean = str.toUpperCase().replace(/\s+/g, '');
+    if (clean === 'AIDS' || clean === 'AI&DS' || clean === 'AI' || clean === 'AI/DS' || clean === 'AIANDDS' || clean.includes('ARTIFICIAL')) return 'AI&DS';
+    if (clean === 'CSEA' || clean === 'CSE-A' || clean === 'CSE_A' || clean === 'CSE-1' || clean === 'CSE1') return 'CSE-A';
+    if (clean === 'CSEB' || clean === 'CSE-B' || clean === 'CSE_B' || clean === 'CSE-2' || clean === 'CSE2') return 'CSE-B';
+    if (clean === 'ECE' || clean === 'EC' || (clean.includes('ELECTRONIC') && clean.includes('COMMUNICATION'))) return 'ECE';
+    if (clean === 'EEE' || clean === 'EE' || clean.includes('ELECTRICAL')) return 'EEE';
+    if (clean === 'MECH' || clean === 'ME' || clean.includes('MECHANICAL')) return 'MECH';
+    if (clean === 'IT' || clean.includes('INFORMATION')) return 'IT';
+
+    const canonicalList = ['AI&DS', 'CSE-A', 'CSE-B', 'ECE', 'EEE', 'MECH', 'IT'];
+    const match = canonicalList.find(c => c.toUpperCase() === clean);
+    if (match) return match;
+
+    return 'AI&DS';
+}
+
+/**
+ * Dynamic Department Subject Discovery Engine
+ *
+ * Scans and extracts all unique subject keys actually present within a selected department's
+ * student marks maps. Aggregates all common courses across $N$ students in department $X$,
+ * while also capturing any unique course belonging to even an isolated single student.
+ * Strictly suppresses and excludes any courses that do not exist in any student record for
+ * that selected department. If targetDept is 'ALL', returns all unique subjects across the
+ * entire system dataset.
+ *
+ * @param {Array<Object>} students - Array of student records { id, rollNo, regNo, department, marks, ... }
+ * @param {string} targetDept - Department filter ('ALL', 'AI&DS', 'CSE-A', 'ECE', etc.)
+ * @param {string|null} phaseKey - Optional specific evaluation phase to filter by (e.g. 'ct1', 'cat1', 'total'). If null or empty, scans all phases.
+ * @param {Object|null} localMarksDB - Optional local browser studentMarksDB cache map { [rollNo]: { [phaseKey]: { [subject]: score } } }
+ * @returns {Array<string>} Unique, alphabetically sorted array of discovered course names
+ */
+export function extractDepartmentCourses(students = [], targetDept = 'ALL', phaseKey = null, localMarksDB = null) {
+    const isAll = !targetDept || String(targetDept).trim() === '' || String(targetDept).trim().toUpperCase() === 'ALL';
+    const normTargetDept = isAll ? 'ALL' : normalizeDepartment(targetDept);
+    const discoveredCourses = new Set();
+    const targetPhase = (phaseKey && String(phaseKey).trim() && String(phaseKey).trim().toUpperCase() !== 'ALL')
+        ? String(phaseKey).trim().toLowerCase()
+        : null;
+
+    // 1. Build an index mapping student identifiers to their normalized departments
+    const studentDeptMap = new Map();
+    if (Array.isArray(students)) {
+        students.forEach(s => {
+            if (!s) return;
+            const sDept = normalizeDepartment(s.department || s.dept || '');
+            const roll = (s.rollNo || s.id || '').toString().trim().toUpperCase();
+            if (roll) studentDeptMap.set(roll, sDept);
+            if (s.regNo) studentDeptMap.set(String(s.regNo).trim().toUpperCase(), sDept);
+        });
+    }
+
+    // 2. Scan in-memory student records (Firestore-backed)
+    if (Array.isArray(students)) {
+        students.forEach(s => {
+            if (!s) return;
+            const sDept = normalizeDepartment(s.department || s.dept || '');
+            // Strictly scope to target department
+            if (!isAll && sDept !== normTargetDept) return;
+
+            if (s.marks && typeof s.marks === 'object') {
+                if (targetPhase) {
+                    const ph = s.marks[targetPhase];
+                    if (ph && typeof ph === 'object') {
+                        Object.keys(ph).forEach(k => {
+                            const clean = String(k).trim();
+                            if (clean) discoveredCourses.add(clean);
+                        });
+                    }
+                } else {
+                    Object.values(s.marks).forEach(ph => {
+                        if (ph && typeof ph === 'object') {
+                            Object.keys(ph).forEach(k => {
+                                const clean = String(k).trim();
+                                if (clean) discoveredCourses.add(clean);
+                            });
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    // 3. Scan local browser marks cache (studentMarksDB)
+    if (localMarksDB && typeof localMarksDB === 'object') {
+        for (const [key, phases] of Object.entries(localMarksDB)) {
+            if (!phases || typeof phases !== 'object') continue;
+            const keyUpper = String(key).trim().toUpperCase();
+
+            // Resolve department
+            let sDept = studentDeptMap.get(keyUpper);
+            if (!sDept) {
+                if (/^(2[0-9])?(AD|AI)/i.test(keyUpper)) sDept = 'AI&DS';
+                else if (/^(2[0-9])?(CS.*A|CS1)/i.test(keyUpper)) sDept = 'CSE-A';
+                else if (/^(2[0-9])?(CS.*B|CS2)/i.test(keyUpper)) sDept = 'CSE-B';
+                else if (/^(2[0-9])?EC/i.test(keyUpper)) sDept = 'ECE';
+                else if (/^(2[0-9])?EE/i.test(keyUpper)) sDept = 'EEE';
+                else if (/^(2[0-9])?ME/i.test(keyUpper)) sDept = 'MECH';
+                else if (/^(2[0-9])?IT/i.test(keyUpper)) sDept = 'IT';
+            }
+
+            // CRITICAL SUPPRESSION: If target is a specific department,
+            // strictly skip any record whose department is unknown or non-matching!
+            if (!isAll && (!sDept || sDept !== normTargetDept)) {
+                continue;
+            }
+
+            if (targetPhase) {
+                const ph = phases[targetPhase];
+                if (ph && typeof ph === 'object') {
+                    Object.keys(ph).forEach(k => {
+                        const clean = String(k).trim();
+                        if (clean) discoveredCourses.add(clean);
+                    });
+                }
+            } else {
+                Object.values(phases).forEach(ph => {
+                    if (ph && typeof ph === 'object') {
+                        Object.keys(ph).forEach(k => {
+                            const clean = String(k).trim();
+                            if (clean) discoveredCourses.add(clean);
+                        });
+                    }
+                });
+            }
+        }
+    }
+
+    // 4. Return deduplicated, alphabetically sorted list of discovered subject keys
+    return Array.from(discoveredCourses).sort((a, b) =>
+        a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+    );
+}
+
+// Global browser window attachment
+if (typeof window !== 'undefined') {
+    window.extractDepartmentCourses = extractDepartmentCourses;
+    window.normalizeDepartment = normalizeDepartment;
 }

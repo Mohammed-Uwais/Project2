@@ -6,6 +6,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Command Center | Student System</title>
     <link rel="stylesheet" href="style.css">
+    <script>
+        document.documentElement.setAttribute('data-theme', 'dark');
+        document.documentElement.classList.remove('light-mode');
+    </script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 
@@ -205,6 +209,16 @@
                             <input id="m_rollNo" placeholder="Roll No (e.g. 24AD010) *">
                             <input id="m_fullName" placeholder="Full Name *">
                             <input id="m_regNo" placeholder="Register No (12 digits) *">
+                            <select id="m_department">
+                                <option value="" disabled selected hidden>Department *</option>
+                                <option value="AI&DS">AI&DS — Artificial Intelligence & Data Science</option>
+                                <option value="CSE-A">CSE-A — Computer Science & Engineering A</option>
+                                <option value="CSE-B">CSE-B — Computer Science & Engineering B</option>
+                                <option value="ECE">ECE — Electronics & Communication Engineering</option>
+                                <option value="EEE">EEE — Electrical & Electronics Engineering</option>
+                                <option value="MECH">MECH — Mechanical Engineering</option>
+                                <option value="IT">IT — Information Technology</option>
+                            </select>
                             <input id="m_batch" placeholder="Batch (e.g. 2024-2028)">
                             <input id="m_dob" type="date" title="Date of Birth">
                             <input id="m_cgpa" placeholder="CGPA (0–10)" type="number" step="0.01" min="0" max="10">
@@ -230,6 +244,16 @@
                             <input id="u_rollNo" placeholder="Roll No (required) *">
                             <input id="u_fullName" placeholder="Full Name">
                             <input id="u_regNo" placeholder="Register No (12 digits)">
+                            <select id="u_department">
+                                <option value="" disabled selected hidden>Department (optional)</option>
+                                <option value="AI&DS">AI&DS — Artificial Intelligence & Data Science</option>
+                                <option value="CSE-A">CSE-A — Computer Science & Engineering A</option>
+                                <option value="CSE-B">CSE-B — Computer Science & Engineering B</option>
+                                <option value="ECE">ECE — Electronics & Communication Engineering</option>
+                                <option value="EEE">EEE — Electrical & Electronics Engineering</option>
+                                <option value="MECH">MECH — Mechanical Engineering</option>
+                                <option value="IT">IT — Information Technology</option>
+                            </select>
                             <input id="u_batch" placeholder="Batch (e.g. 2024-2028)">
                             <input id="u_dob" type="date" title="Date of Birth">
                             <input id="u_cgpa" placeholder="CGPA (0–10)" type="number" step="0.01" min="0" max="10">
@@ -263,8 +287,33 @@
                 <div id="students-read-all" class="inner-tab-content">
                     <div class="admin-card">
                         <div class="admin-card-title">📋 All Student Records</div>
-                        <button class="btn btn-sm" onclick="loadAllStudents()" style="margin-bottom:18px;">🔄 Refresh
-                            List</button>
+                        <div class="view-toolbar">
+                            <div class="toolbar-left">
+                                <button class="btn btn-sm" onclick="loadAllStudents()">🔄 Refresh List</button>
+                            </div>
+                            <div class="toolbar-filters">
+                                <div class="filter-group">
+                                    <label for="filterDepartment" class="filter-label">🏛️ Department:</label>
+                                    <select id="filterDepartment" class="filter-select" onchange="applyStudentFilters()">
+                                        <option value="ALL">All Departments</option>
+                                        <option value="AI&DS">AI&DS</option>
+                                        <option value="CSE-A">CSE-A</option>
+                                        <option value="CSE-B">CSE-B</option>
+                                        <option value="ECE">ECE</option>
+                                        <option value="EEE">EEE</option>
+                                        <option value="MECH">MECH</option>
+                                        <option value="IT">IT</option>
+                                    </select>
+                                </div>
+                                <div class="filter-group">
+                                    <label for="filterBatch" class="filter-label">📆 Batch:</label>
+                                    <select id="filterBatch" class="filter-select" onchange="applyStudentFilters()">
+                                        <option value="ALL">All Batches</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="admin-table-wrapper">
                             <table class="admin-table">
                                 <thead>
@@ -272,6 +321,7 @@
                                         <th>Roll No</th>
                                         <th>Reg No</th>
                                         <th>Full Name</th>
+                                        <th>Dept</th>
                                         <th>Batch</th>
                                         <th>CGPA</th>
                                         <th>Attendance</th>
@@ -280,7 +330,7 @@
                                 </thead>
                                 <tbody id="allStudentsBody">
                                     <tr>
-                                        <td colspan="7"
+                                        <td colspan="8"
                                             style="text-align:center;color:var(--text-secondary);padding:30px;">
                                             Click "Refresh List" to load records
                                         </td>
@@ -304,24 +354,42 @@
                 <div class="admin-card">
                     <div class="admin-card-title">📥 Bulk Marks Ingestion</div>
 
-                    <div style="margin-bottom:16px;">
-                        <label
-                            style="font-size:13px;color:var(--text-secondary);font-weight:600;display:block;margin-bottom:8px;">
-                            Evaluation Phase
-                        </label>
-                        <select id="marksPhaseSelect" class="phase-select-inline" onchange="toggleCustomPhaseInput('marks', this.value)">
-                            <option value="">— Select Test Type —</option>
-                            <option value="ct1">CT1 — Concept Test I</option>
-                            <option value="cat1">CAT1 — Continuous Assessment Test I</option>
-                            <option value="as1">AS1 — Assignment I</option>
-                            <option value="ct2">CT2 — Concept Test II</option>
-                            <option value="cat2">CAT2 — Continuous Assessment Test II</option>
-                            <option value="as2">AS2 — Assignment II</option>
-                            <option value="total">TOTAL — Overall Total Marks</option>
-                            <option value="custom">➕ Other / Custom Phase…</option>
-                        </select>
-                        <input type="text" id="marksCustomPhaseInput" placeholder="Enter custom phase name (e.g. quiz1, midterm, project1)…" style="display:none;margin-top:10px;width:100%;padding:10px 14px;border-radius:var(--radius-md);border:1px solid var(--glass-border);background:rgba(0,0,0,0.3);color:#fff;font-size:14px;">
+                    <!-- Evaluation Phase & Injection Strategy (Side-by-Side Toolbar) -->
+                    <div style="display:flex;align-items:flex-end;gap:16px;margin-bottom:14px;flex-wrap:wrap;">
+                        <div style="flex:1;min-width:240px;">
+                            <label style="font-size:13px;color:var(--text-secondary);font-weight:600;display:block;margin-bottom:8px;">
+                                Evaluation Phase
+                            </label>
+                            <select id="marksPhaseSelect" class="phase-select-inline" style="width:100%;height:44px;" onchange="toggleCustomPhaseInput('marks', this.value)">
+                                <option value="">— Select Test Type —</option>
+                                <option value="ct1">CT1 — Concept Test I</option>
+                                <option value="cat1">CAT1 — Continuous Assessment Test I</option>
+                                <option value="as1">AS1 — Assignment I</option>
+                                <option value="ct2">CT2 — Concept Test II</option>
+                                <option value="cat2">CAT2 — Continuous Assessment Test II</option>
+                                <option value="as2">AS2 — Assignment II</option>
+                                <option value="total">TOTAL — Overall Total Marks</option>
+                                <option value="custom">➕ Other / Custom Phase…</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label style="font-size:13px;color:var(--text-secondary);font-weight:600;display:block;margin-bottom:8px;">
+                                Injection Strategy
+                            </label>
+                            <div class="segmented-pill-container" id="marksInjectionPillGroup">
+                                <button type="button" class="segmented-pill-btn active" id="pillModeOverride" onclick="setMarksInjectionMode('override')" title="Patch / Differential Merge">
+                                    🔄 Override
+                                </button>
+                                <button type="button" class="segmented-pill-btn" id="pillModeInsert" onclick="setMarksInjectionMode('insert')" title="Destructive Overwrite / Replace">
+                                    ⚡ Insert
+                                </button>
+                                <input type="hidden" id="marksInjectionMode" value="override">
+                            </div>
+                        </div>
                     </div>
+                    <input type="text" id="marksCustomPhaseInput" placeholder="Enter custom phase name (e.g. quiz1, midterm, project1)…" style="display:none;margin-top:-4px;margin-bottom:14px;width:100%;padding:10px 14px;border-radius:var(--radius-md);border:1px solid var(--glass-border);background:rgba(0,0,0,0.3);color:#fff;font-size:14px;">
+
                     <div class="csv-schema-hint">
                         <code>Required columns: regNo, [SUBJECT_1], [SUBJECT_2], … </code>
                     </div>
@@ -362,41 +430,113 @@
                 <h2 class="admin-page-title">⚠ Danger Zone</h2>
 
 
-                <!-- Global Phase Purge -->
+                <!-- Granular Marks Phase Purge (Feature 2) -->
                 <div class="danger-zone-card">
-                    <div class="danger-zone-title">☠ Global Marks Phase Purge</div>
-
-
-                    <div style="margin-bottom:16px;">
-                        <label
-                            style="font-size:13px;color:var(--text-secondary);font-weight:600;display:block;margin-bottom:8px;">
-                            Phase to Purge
-                        </label>
-                        <select id="purgePhaseSel" class="phase-select-inline"
-                            style="background:rgba(255,69,58,0.05);border-color:rgba(255,69,58,0.3);color:var(--danger);"
-                            onchange="toggleCustomPhaseInput('purge', this.value)">
-                            <option value="">— Select Phase —</option>
-                            <option value="ct1">CT1 — Concept Test I</option>
-                            <option value="cat1">CAT1 — Continuous Assessment Test I</option>
-                            <option value="as1">AS1 — Assignment I</option>
-                            <option value="ct2">CT2 — Concept Test II</option>
-                            <option value="cat2">CAT2 — Continuous Assessment Test II</option>
-                            <option value="as2">AS2 — Assignment II</option>
-                            <option value="total">TOTAL — Overall Total Marks</option>
-                            <option value="custom">⚡ Other / Custom Phase…</option>
-                        </select>
-                        <input type="text" id="purgeCustomPhaseInput" placeholder="Enter custom phase key to purge (e.g. quiz1, midterm)…" style="display:none;margin-top:10px;width:100%;padding:10px 14px;border-radius:var(--radius-md);border:1px solid rgba(255,69,58,0.3);background:rgba(255,69,58,0.05);color:var(--danger);font-size:14px;" oninput="updatePurgeHint(this.value)">
+                    <div class="danger-zone-title">☠ Granular Marks Phase Purge</div>
+                    <div style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;">
+                        Purge evaluation marks with multi-level filtering by Phase, Department, and Subject/Course.
                     </div>
 
+                    <!-- Side-by-side: Phase to Purge + Department Filter + Course/Subject Filter -->
+                    <div style="display:flex;align-items:flex-end;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
+                        <div style="flex:1.2;min-width:200px;">
+                            <label style="font-size:13px;color:var(--text-secondary);font-weight:600;display:block;margin-bottom:8px;">
+                                Phase to Purge *
+                            </label>
+                            <select id="purgePhaseSel" class="phase-select-inline"
+                                style="width:100%;height:44px;background:rgba(255,69,58,0.05);border-color:rgba(255,69,58,0.3);color:var(--danger);"
+                                onchange="toggleCustomPhaseInput('purge', this.value); if(window.onPurgeDeptChange) window.onPurgeDeptChange(); else if(window.updatePurgeSecurityHint) window.updatePurgeSecurityHint();">
+                                <option value="">— Select Phase —</option>
+                                <option value="ct1">CT1 — Concept Test I</option>
+                                <option value="cat1">CAT1 — Continuous Assessment Test I</option>
+                                <option value="as1">AS1 — Assignment I</option>
+                                <option value="ct2">CT2 — Concept Test II</option>
+                                <option value="cat2">CAT2 — Continuous Assessment Test II</option>
+                                <option value="as2">AS2 — Assignment II</option>
+                                <option value="total">TOTAL — Overall Total Marks</option>
+                                <option value="custom">⚡ Other / Custom Phase…</option>
+                            </select>
+                        </div>
+
+                        <div style="flex:1;min-width:180px;">
+                            <label style="font-size:13px;color:var(--text-secondary);font-weight:600;display:block;margin-bottom:8px;">
+                                Filter 1: Department
+                            </label>
+                            <select id="purgeDeptSel" class="phase-select-inline"
+                                style="width:100%;height:44px;background:rgba(255,69,58,0.05);border-color:rgba(255,69,58,0.3);color:var(--danger);"
+                                onchange="onPurgeDeptChange()">
+                                <option value="ALL">All Departments</option>
+                                <option value="AI&DS">AI&DS</option>
+                                <option value="CSE-A">CSE-A</option>
+                                <option value="CSE-B">CSE-B</option>
+                                <option value="ECE">ECE</option>
+                                <option value="EEE">EEE</option>
+                                <option value="MECH">MECH</option>
+                                <option value="IT">IT</option>
+                            </select>
+                        </div>
+
+                        <div style="flex:1;min-width:180px;">
+                            <label style="font-size:13px;color:var(--text-secondary);font-weight:600;display:block;margin-bottom:8px;">
+                                Filter 2: Course / Subject
+                            </label>
+                            <select id="purgeCourseSel" class="phase-select-inline"
+                                style="width:100%;height:44px;background:rgba(255,69,58,0.05);border-color:rgba(255,69,58,0.3);color:var(--danger);"
+                                onchange="if(window.updatePurgeSecurityHint) window.updatePurgeSecurityHint();">
+                                <option value="ALL">All Courses</option>
+                            </select>
+                        </div>
+                    </div>
+                    <input type="text" id="purgeCustomPhaseInput" placeholder="Enter custom phase key to purge (e.g. quiz1, midterm)…" style="display:none;margin-top:-6px;margin-bottom:16px;width:100%;padding:10px 14px;border-radius:var(--radius-md);border:1px solid rgba(255,69,58,0.3);background:rgba(255,69,58,0.05);color:var(--danger);font-size:14px;" oninput="if(window.updatePurgeSecurityHint) window.updatePurgeSecurityHint();">
+
                     <label class="confirm-input-label">
-                        Type <strong id="purgeConfirmHint" style="color:var(--danger);">DELETE {PHASE}</strong> to
-                        confirm:
+                        Type <strong id="purgeConfirmHint" style="color:var(--danger);">DELETE {PHASE}</strong> to confirm:
                     </label>
                     <input type="text" class="confirm-input" id="purgeConfirmInput"
                         placeholder="Type confirmation phrase exactly…">
                     <button class="btn btn-danger btn-sm" onclick="runGlobalPurge()">
-                        ⚡ Execute Global Purge
+                        ⚡ Execute Purge
                     </button>
+                    <div class="import-result-summary" id="purgeResult" style="display:none;margin-top:14px;"></div>
+                </div>
+
+                <!-- Bulk Student Deletion via File Upload (Feature 1) -->
+                <div class="danger-zone-card">
+                    <div class="danger-zone-title">🗑 Bulk Student Deletion via File Upload</div>
+                    <div style="font-size:12px;color:var(--text-secondary);margin-bottom:12px;">
+                        Upload a <code>.xlsx</code> or <code>.csv</code> file containing <code>rollNo</code> and <code>dob</code>. The system validates each student's Date of Birth against their profile before executing permanent deletion.
+                    </div>
+
+                    <div class="csv-drop-zone" id="bulkDeleteDropZone" style="border-color:rgba(255,69,58,0.3);background:rgba(255,69,58,0.03);">
+                        <input type="file" accept=".xlsx,.xls,.csv" id="bulkDeleteFileInput"
+                            onchange="handleFileSelect('bulkDelete',this)">
+                        <div class="csv-drop-icon">⚠️</div>
+                        <div class="csv-drop-label">Drop CSV or Excel (.xlsx, .xls) file here or click to browse</div>
+                        <div class="csv-drop-hint">Mandatory columns: <code>rollNo</code> (or <code>regNo</code>), <code>dob</code></div>
+                        <div class="csv-file-name" id="bulkDeleteFileName"></div>
+                    </div>
+
+                    <div style="display:flex;align-items:center;gap:16px;margin-top:14px;margin-bottom:14px;flex-wrap:wrap;">
+                        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text-primary);user-select:none;">
+                            <input type="checkbox" id="bulkDeleteRequireDob" checked style="accent-color:var(--danger);width:16px;height:16px;">
+                            <span><strong>Validate Date of Birth</strong> (Ensure DOB matches profile)</span>
+                        </label>
+                        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;color:var(--text-primary);user-select:none;">
+                            <input type="checkbox" id="bulkDeleteStrictTx" style="accent-color:var(--danger);width:16px;height:16px;">
+                            <span><strong>Strict Transaction Mode</strong> (Abort entire batch if any mismatch or error is found)</span>
+                        </label>
+                    </div>
+
+                    <label class="confirm-input-label">
+                        Type <strong style="color:var(--danger);">DELETE BULK STUDENTS</strong> to confirm:
+                    </label>
+                    <input type="text" class="confirm-input" id="bulkDeleteConfirmInput"
+                        placeholder="Type DELETE BULK STUDENTS exactly…">
+
+                    <button class="btn btn-danger btn-sm" id="bulkDeleteBtn" onclick="runBulkStudentDeletion()" disabled>
+                        🗑 Execute Bulk Deletion
+                    </button>
+                    <div class="import-result-summary" id="bulkDeleteResult" style="display:none;margin-top:14px;"></div>
                 </div>
 
                 <!-- Individual Student Delete -->
@@ -447,6 +587,8 @@
             getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged
         } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
         import { firebaseConfig } from "./firebase-config.js";
+        import { extractDepartmentCourses, normalizeDepartment as normDeptEngine } from "./marksEngine.js";
+        window.extractDepartmentCourses = extractDepartmentCourses;
 
         /* ═══════════════════════════════════════════════════════════
          * §1. FIREBASE INITIALIZATION
@@ -461,7 +603,10 @@
         let overwriteFile = null; // File buffer for Full Overwrite import
         let mergeFile = null; // File buffer for Partial Merge import
         let marksFile = null; // File buffer for Marks ingestion
+        let bulkDeleteFile = null; // File buffer for Bulk Student Deletion
         let fullImportStaging = []; // Staging buffer for Full Import audit & review
+        let allStudentsCache = []; // In-memory cache for all students loaded from Firestore
+        window.allStudentsCache = allStudentsCache;
 
         /* ═══════════════════════════════════════════════════════════
          * §3. TOAST NOTIFICATION SYSTEM
@@ -553,6 +698,9 @@
             document.querySelector(`[data-view="${viewName}"]`)?.classList.add('active');
             // Auto close mobile sidebar when navigating on small screens
             document.querySelector('.sidebar')?.classList.remove('mobile-open');
+            if (viewName === 'danger' && typeof window.onPurgeDeptChange === 'function') {
+                window.onPurgeDeptChange();
+            }
         };
 
         window.switchInnerTab = (btnEl, viewPrefix, tabId) => {
@@ -637,7 +785,7 @@
         /* ═══════════════════════════════════════════════════════════
          * SheetJS Matrix Excel Parser Engine
          * ═══════════════════════════════════════════════════════════ */
-        async function parseAndUpsertMatrixExcel(file, testType) {
+        async function parseAndUpsertMatrixExcel(file, testType, injectionMode = 'override') {
             if (!file) throw new Error('No file provided.');
             if (!testType) throw new Error('Please select a test type (e.g. CT1, CAT1, AS1).');
             if (typeof XLSX === 'undefined') throw new Error('SheetJS library (XLSX) is not loaded.');
@@ -649,6 +797,7 @@
                 'dob', 'dateofbirth', 'date_of_birth',
                 'cgpa', 'attendance', 'accommodation', 'address',
                 'parentname', 'parentnumber', 'phonenumber', 'photourl',
+                'department', 'dept', 'batch',
                 'sno', 'slno', 's_no', 'sl_no', 'id'
             ]);
 
@@ -731,10 +880,39 @@
                     continue;
                 }
 
-                promises.push(
-                    setDoc(doc(db, 'students', rollNo), {
-                        marks: { [testType]: phaseScores }
-                    }, { merge: true })
+                if (injectionMode === 'insert') {
+                    // Strategy 1: INSERT (Destructive Overwrite / Replace target assessment block)
+                    promises.push(
+                        updateDoc(doc(db, 'students', rollNo), {
+                            [`marks.${testType}`]: phaseScores
+                        })
+                        .catch(err => {
+                            return setDoc(doc(db, 'students', rollNo), {
+                                marks: { [testType]: phaseScores }
+                            }, { merge: true });
+                        })
+                        .then(() => {
+                            stats.ok++;
+                            try {
+                                const raw = localStorage.getItem('studentMarksDB');
+                                const dbMap = raw ? JSON.parse(raw) : {};
+                                if (!dbMap[rollNo]) dbMap[rollNo] = {};
+                                dbMap[rollNo][testType] = { ...phaseScores };
+                                localStorage.setItem('studentMarksDB', JSON.stringify(dbMap));
+                            } catch (e) { }
+                        })
+                        .catch(err => {
+                            console.error(`[Matrix Engine INSERT] Row ${i + 1} (${rollNo}) write failed:`, err);
+                            stats.errors++;
+                            rejectedList.push(`Row ${i + 1} (${rollNo}): Firestore write error (${err.message})`);
+                        })
+                    );
+                } else {
+                    // Strategy 2: OVERRIDE (Patch / Differential Column Merge)
+                    promises.push(
+                        setDoc(doc(db, 'students', rollNo), {
+                            marks: { [testType]: phaseScores }
+                        }, { merge: true })
                         .then(() => {
                             stats.ok++;
                             try {
@@ -747,11 +925,12 @@
                             } catch (e) { }
                         })
                         .catch(err => {
-                            console.error(`[Matrix Engine] Row ${i + 1} (${rollNo}) write failed:`, err);
+                            console.error(`[Matrix Engine OVERRIDE] Row ${i + 1} (${rollNo}) write failed:`, err);
                             stats.errors++;
                             rejectedList.push(`Row ${i + 1} (${rollNo}): Firestore write error (${err.message})`);
                         })
-                );
+                    );
+                }
             }
 
             await Promise.all(promises);
@@ -811,6 +990,7 @@
                 document.getElementById('marksFileName').textContent = `📄 ${file.name}`;
                 document.getElementById('marksIngestBtn').disabled = false;
             } else if (type === 'bulkDelete') {
+                bulkDeleteFile = file;
                 currentFiles['bulkDelete'] = file;
                 document.getElementById('bulkDeleteFileName').textContent = `📄 ${file.name}`;
                 document.getElementById('bulkDeleteBtn').disabled = false;
@@ -821,18 +1001,107 @@
          * Utility: Date Normalization Engine
          * Converts YYYY-MM-DD, DD-MM-YYYY, DD/MM/YYYY into canonical YYYY-MM-DD
          * ───────────────────────────────────────────────────────── */
+        const MONTH_NAMES = {
+            jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3,
+            apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7,
+            aug: 8, august: 8, sep: 9, september: 9, oct: 10, october: 10,
+            nov: 11, november: 11, dec: 12, december: 12
+        };
+
         function normalizeDate(str) {
-            if (!str) return '';
-            const clean = String(str).trim();
+            if (!str && str !== 0) return '';
+            if (str instanceof Date && !isNaN(str.getTime())) {
+                return `${str.getFullYear()}-${String(str.getMonth() + 1).padStart(2, '0')}-${String(str.getDate()).padStart(2, '0')}`;
+            }
+            const clean = String(str).replace(/\u00A0/g, ' ').trim();
+            if (!clean) return '';
+
+            // 1. Handle Excel numeric date serial codes (e.g. 38122 for 15-May-2004)
+            if (/^\d{4,5}(\.\d+)?$/.test(clean)) {
+                const serial = parseFloat(clean);
+                if (serial >= 1000 && serial <= 60000) {
+                    const utcDays = Math.floor(serial - 25569);
+                    const dateObj = new Date(utcDays * 86400 * 1000);
+                    if (!isNaN(dateObj.getTime())) {
+                        return `${dateObj.getUTCFullYear()}-${String(dateObj.getUTCMonth() + 1).padStart(2, '0')}-${String(dateObj.getUTCDate()).padStart(2, '0')}`;
+                    }
+                }
+            }
+
+            // 2. Handle Text Month dates: e.g. "12-Sep-2004", "12 Sep 2004", "Sep 12, 2004"
+            const textMatch1 = clean.match(/^(\d{1,2})[-/\s]([a-zA-Z]{3,9})[-/\s](\d{2,4})$/);
+            if (textMatch1) {
+                const d = textMatch1[1].padStart(2, '0');
+                const mStr = textMatch1[2].toLowerCase();
+                let y = textMatch1[3];
+                if (y.length === 2) y = (parseInt(y, 10) >= 40 ? '19' : '20') + y;
+                const m = MONTH_NAMES[mStr];
+                if (m) return `${y}-${String(m).padStart(2, '0')}-${d}`;
+            }
+
+            const textMatch2 = clean.match(/^([a-zA-Z]{3,9})[-/\s](\d{1,2}),?[-/\s](\d{2,4})$/);
+            if (textMatch2) {
+                const mStr = textMatch2[1].toLowerCase();
+                const d = textMatch2[2].padStart(2, '0');
+                let y = textMatch2[3];
+                if (y.length === 2) y = (parseInt(y, 10) >= 40 ? '19' : '20') + y;
+                const m = MONTH_NAMES[mStr];
+                if (m) return `${y}-${String(m).padStart(2, '0')}-${d}`;
+            }
+
+            // 3. Standard YYYY-MM-DD or YYYY/MM/DD
             let m = clean.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
             if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
-            m = clean.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
-            if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+
+            // 4. Standard DD-MM-YYYY or MM-DD-YYYY (including 2-digit years)
+            m = clean.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/);
+            if (m) {
+                let y = m[3];
+                if (y.length === 2) y = (parseInt(y, 10) >= 40 ? '19' : '20') + y;
+                return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+            }
+
             const parsed = new Date(clean);
             if (!isNaN(parsed.getTime())) {
                 return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
             }
             return clean;
+        }
+
+        /* ─────────────────────────────────────────────────────────
+         * Utility: Resilient Date Comparator
+         * Handles ISO dates, DD-MM-YYYY vs MM-DD-YYYY Excel inversion,
+         * Excel serial numbers, and timezone 1-day boundary offsets.
+         * ───────────────────────────────────────────────────────── */
+        function areDatesMatching(providedDate, dbDate) {
+            if (!providedDate || !dbDate) return false;
+            const normP = normalizeDate(providedDate);
+            const normD = normalizeDate(dbDate);
+            if (!normP || !normD) return false;
+
+            // 1. Direct canonical string match (e.g. 2004-05-15 === 2004-05-15)
+            if (normP === normD) return true;
+
+            // 2. Excel Day & Month Inversion check (e.g. 2004-10-03 vs 2004-03-10, 2004-05-11 vs 2004-11-05)
+            const pParts = normP.split('-');
+            const dParts = normD.split('-');
+            if (pParts.length === 3 && dParts.length === 3) {
+                if (pParts[0] === dParts[0] && pParts[1] === dParts[2] && pParts[2] === dParts[1]) {
+                    return true;
+                }
+            }
+
+            // 3. Timezone boundary offset check for Date objects or Excel serials
+            if (providedDate instanceof Date || /^\d{4,5}$/.test(String(providedDate).trim())) {
+                const dP = new Date(normP);
+                const dD = new Date(normD);
+                if (!isNaN(dP.getTime()) && !isNaN(dD.getTime())) {
+                    const diffHours = Math.abs(dP.getTime() - dD.getTime()) / (1000 * 60 * 60);
+                    if (diffHours <= 26) return true;
+                }
+            }
+
+            return false;
         }
 
         /* ─────────────────────────────────────────────────────────
@@ -849,6 +1118,32 @@
             }
             return str;
         }
+
+        /* ─────────────────────────────────────────────────────────
+         * Utility: Department Normalization Engine
+         * Canonical exact values: ['AI&DS', 'CSE-A', 'CSE-B', 'ECE', 'EEE', 'MECH', 'IT']
+         * ───────────────────────────────────────────────────────── */
+        function normalizeDepartment(val) {
+            if (!val) return 'AI&DS';
+            const str = String(val).trim();
+            if (!str) return 'AI&DS';
+
+            const clean = str.toUpperCase().replace(/\s+/g, '');
+            if (clean === 'AIDS' || clean === 'AI&DS' || clean === 'AI' || clean === 'AI/DS' || clean === 'AIANDDS' || clean.includes('ARTIFICIAL')) return 'AI&DS';
+            if (clean === 'CSEA' || clean === 'CSE-A' || clean === 'CSE_A' || clean === 'CSE-1' || clean === 'CSE1') return 'CSE-A';
+            if (clean === 'CSEB' || clean === 'CSE-B' || clean === 'CSE_B' || clean === 'CSE-2' || clean === 'CSE2') return 'CSE-B';
+            if (clean === 'ECE' || clean === 'EC' || (clean.includes('ELECTRONIC') && clean.includes('COMMUNICATION'))) return 'ECE';
+            if (clean === 'EEE' || clean === 'EE' || clean.includes('ELECTRICAL')) return 'EEE';
+            if (clean === 'MECH' || clean === 'ME' || clean.includes('MECHANICAL')) return 'MECH';
+            if (clean === 'IT' || clean.includes('INFORMATION')) return 'IT';
+
+            const canonicalList = ['AI&DS', 'CSE-A', 'CSE-B', 'ECE', 'EEE', 'MECH', 'IT'];
+            const match = canonicalList.find(c => c.toUpperCase() === clean);
+            if (match) return match;
+
+            return 'AI&DS';
+        }
+        window.normalizeDepartment = normalizeDepartment;
 
         /* ═══════════════════════════════════════════════════════════
          * §8. RegNo → RollNo LOOKUP MAP BUILDER
@@ -1338,6 +1633,22 @@
         /* ═══════════════════════════════════════════════════════════
          * §12. MARKS BULK INGESTION (SheetJS Matrix Excel/CSV Engine)
          * ═══════════════════════════════════════════════════════════ */
+        window.setMarksInjectionMode = (mode) => {
+            const hiddenInp = document.getElementById('marksInjectionMode');
+            if (hiddenInp) hiddenInp.value = mode;
+
+            const btnOverride = document.getElementById('pillModeOverride');
+            const btnInsert = document.getElementById('pillModeInsert');
+
+            if (mode === 'insert') {
+                btnOverride?.classList.remove('active');
+                btnInsert?.classList.add('active');
+            } else {
+                btnInsert?.classList.remove('active');
+                btnOverride?.classList.add('active');
+            }
+        };
+
         window.runMarksIngestion = async () => {
             if (!marksFile) { showToast('No file selected.', 'error'); return; }
 
@@ -1350,13 +1661,15 @@
 
             if (!phase) { showToast('Select or enter a test type before ingesting.', 'error'); return; }
 
+            const injectionMode = document.getElementById('marksInjectionMode')?.value || 'override';
+
             const btn = document.getElementById('marksIngestBtn');
-            btn.textContent = '⏳ Ingesting SheetJS Matrix…';
+            btn.textContent = `⏳ Ingesting (${injectionMode.toUpperCase()})…`;
             btn.disabled = true;
 
             try {
                 const { stats, rejectedList, subjects, testType } = await parseAndUpsertMatrixExcel(
-                    marksFile, phase, db, buildRegNoMap, formatRegNo, setDoc, doc
+                    marksFile, phase, injectionMode
                 );
 
                 // If Student Inspector side-drawer is currently open, refresh automatically
@@ -1366,8 +1679,9 @@
                 }
 
                 renderResultSummary('marksResult', stats, rejectedList);
+                const modeLabel = injectionMode === 'insert' ? 'INSERT (Destructive Replace)' : 'OVERRIDE (Patch Merge)';
                 showToast(
-                    `✅ ${testType.toUpperCase()} marks ingested for ${subjects.length} subjects: ${stats.ok} written, ${stats.skipped} skipped.`,
+                    `✅ [${modeLabel}] ${testType.toUpperCase()} marks ingested for ${subjects.length} subjects: ${stats.ok} written, ${stats.skipped} skipped.`,
                     stats.errors > 0 ? 'warning' : 'success'
                 );
                 refreshAdminUI('import');
@@ -1817,6 +2131,8 @@
                     .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
                 const mAcc = document.getElementById('m_accommodation');
                 if (mAcc) mAcc.selectedIndex = 0;
+                const mDept = document.getElementById('m_department');
+                if (mDept) mDept.selectedIndex = 0;
             }
 
             // 2. Reset Update Form Inputs
@@ -1826,12 +2142,18 @@
                     .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
                 const uAcc = document.getElementById('u_accommodation');
                 if (uAcc) uAcc.selectedIndex = 0;
+                const uDept = document.getElementById('u_department');
+                if (uDept) uDept.selectedIndex = 0;
             }
 
             // 3. Reset Delete Form Inputs
             if (actionType === 'delete' || actionType === 'all') {
-                ['del_rollNo', 'del_dob', 'dz_rollNo', 'dz_dob']
+                ['del_rollNo', 'del_dob', 'dz_rollNo', 'dz_dob', 'bulkDeleteConfirmInput']
                     .forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+                const strictTx = document.getElementById('bulkDeleteStrictTx');
+                if (strictTx) strictTx.checked = false;
+                const bulkRes = document.getElementById('bulkDeleteResult');
+                if (bulkRes) { bulkRes.style.display = 'none'; bulkRes.innerHTML = ''; }
             }
 
             // 4. Reset File Import Controls & Pre-Ingestion Audit Container
@@ -1842,6 +2164,7 @@
                     .forEach(id => { const el = document.getElementById(id); if (el) el.textContent = ''; });
                 ['overwriteImportBtn', 'mergeImportBtn', 'marksIngestBtn', 'bulkDeleteBtn']
                     .forEach(id => { const el = document.getElementById(id); if (el) el.disabled = true; });
+                bulkDeleteFile = null;
 
                 // Clear and hide Pre-Ingestion Audit panel
                 const reviewContainer = document.getElementById('overwriteReviewContainer');
@@ -1856,6 +2179,7 @@
                 overwriteFile = null;
                 mergeFile = null;
                 marksFile = null;
+                if (typeof window.setMarksInjectionMode === 'function') window.setMarksInjectionMode('override');
                 delete currentFiles['bulkDelete'];
 
                 // Reset dropzone visual styling and text hints
@@ -1888,10 +2212,12 @@
 
         // ── CREATE ─────────────────────────────────────────────────
         window.manualCreate = async () => {
+            const deptVal = document.getElementById('m_department')?.value;
             const d = {
                 rollNo: document.getElementById('m_rollNo').value.trim().toUpperCase(),
                 regNo: document.getElementById('m_regNo').value.trim(),
                 fullName: document.getElementById('m_fullName').value.trim(),
+                department: normalizeDepartment(deptVal),
                 batch: document.getElementById('m_batch').value.trim(),
                 dob: document.getElementById('m_dob').value,
                 cgpa: parseFloat(document.getElementById('m_cgpa').value) || 0,
@@ -1906,6 +2232,7 @@
 
             const err = validateFields(d);
             if (err) { showToast('❌ ' + err, 'error'); return; }
+            if (!deptVal) { showToast('❌ Department is required.', 'error'); return; }
 
             try {
                 const ref = doc(db, 'students', d.rollNo);
@@ -1931,7 +2258,7 @@
 
             const NUMERIC = new Set(['cgpa', 'attendance']);
             const fieldMap = {
-                regNo: 'u_regNo', fullName: 'u_fullName', batch: 'u_batch', dob: 'u_dob',
+                regNo: 'u_regNo', fullName: 'u_fullName', department: 'u_department', batch: 'u_batch', dob: 'u_dob',
                 cgpa: 'u_cgpa', attendance: 'u_attendance', accommodation: 'u_accommodation',
                 address: 'u_address', parentName: 'u_parentName',
                 parentNumber: 'u_parentNumber', phoneNumber: 'u_phoneNumber', photoUrl: 'u_photoUrl'
@@ -1939,9 +2266,14 @@
 
             const patch = {};
             for (const [field, inputId] of Object.entries(fieldMap)) {
-                const val = document.getElementById(inputId).value;
-                if (val && val.trim()) {
-                    patch[field] = NUMERIC.has(field) ? parseFloat(val) : val.trim();
+                const el = document.getElementById(inputId);
+                const val = el ? el.value : '';
+                if (val && String(val).trim()) {
+                    if (field === 'department') {
+                        patch[field] = normalizeDepartment(val.trim());
+                    } else {
+                        patch[field] = NUMERIC.has(field) ? parseFloat(val) : String(val).trim();
+                    }
                 }
             }
 
@@ -1978,7 +2310,7 @@
                 const snap = await getDoc(ref);
 
                 if (!snap.exists()) { showToast(`❌ Roll No "${rollNo}" not found.`, 'error'); return; }
-                if (normalizeDate(snap.data().dob) !== normalizeDate(dob)) { showToast('❌ DOB verification failed.', 'error'); return; }
+                if (!areDatesMatching(dob, snap.data().dob)) { showToast('❌ DOB verification failed.', 'error'); return; }
 
                 await deleteDoc(ref);
                 showToast(`✅ Student "${rollNo}" deleted.`, 'success');
@@ -1993,21 +2325,86 @@
          * §17. VIEW ALL STUDENTS
          * Loads all records from Firestore and sorts ascending by regNo.
          * ═══════════════════════════════════════════════════════════ */
+        function populateBatchFilter(batches) {
+            const batchSel = document.getElementById('filterBatch');
+            if (!batchSel) return;
+            const currentVal = batchSel.value;
+            let optionsHtml = '<option value="ALL">All Batches</option>';
+            batches.forEach(b => {
+                optionsHtml += `<option value="${b}">${b}</option>`;
+            });
+            batchSel.innerHTML = optionsHtml;
+            if (batches.includes(currentVal)) {
+                batchSel.value = currentVal;
+            } else {
+                batchSel.value = 'ALL';
+            }
+        }
+
+        window.applyStudentFilters = () => {
+            const tbody = document.getElementById('allStudentsBody');
+            if (!tbody) return;
+
+            const deptFilter = document.getElementById('filterDepartment')?.value || 'ALL';
+            const batchFilter = document.getElementById('filterBatch')?.value || 'ALL';
+
+            if (!Array.isArray(allStudentsCache) || allStudentsCache.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:30px;">No student records loaded. Click "Refresh List".</td></tr>`;
+                return;
+            }
+
+            const filtered = allStudentsCache.filter(s => {
+                const sDept = normalizeDepartment(s.department || s.dept || 'AI&DS');
+                const matchDept = (deptFilter === 'ALL' || sDept === deptFilter);
+                const sBatch = s.batch ? String(s.batch).trim() : '';
+                const matchBatch = (batchFilter === 'ALL' || sBatch === batchFilter);
+                return matchDept && matchBatch;
+            });
+
+            if (filtered.length === 0) {
+                const criteriaParts = [];
+                if (deptFilter !== 'ALL') criteriaParts.push(`Department: ${deptFilter}`);
+                if (batchFilter !== 'ALL') criteriaParts.push(`Batch: ${batchFilter}`);
+                const criteriaText = criteriaParts.join(' & ') || 'selected filters';
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:30px;">No students match the criteria (${criteriaText}).</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(s => {
+                const dept = normalizeDepartment(s.department || s.dept || 'AI&DS');
+                const badgeClass = dept.toLowerCase().replace(/[^a-z0-9]/g, '');
+                return `
+                    <tr style="cursor:pointer;" title="Click to inspect full details for ${s.id}" onclick="inspectStudentByRoll('${s.id}')">
+                        <td><strong>${s.id}</strong></td>
+                        <td>${formatRegNo(s.regNo) || '—'}</td>
+                        <td>${s.fullName || '—'}</td>
+                        <td><span class="dept-badge dept-${badgeClass}">${dept}</span></td>
+                        <td>${s.batch || '—'}</td>
+                        <td>${s.cgpa ?? '—'}</td>
+                        <td>${s.attendance != null ? s.attendance + '%' : '—'}</td>
+                        <td>${s.accommodation || '—'}</td>
+                    </tr>
+                `;
+            }).join('');
+        };
+
         window.loadAllStudents = async () => {
             const tbody = document.getElementById('allStudentsBody');
             if (!tbody) return;
-            tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-secondary);padding:24px;">⏳ Loading records from Firestore…</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:24px;">⏳ Loading records from Firestore…</td></tr>`;
 
             try {
                 const snap = await getDocs(collection(db, 'students'));
                 if (snap.empty) {
-                    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:var(--text-secondary);padding:24px;">No student records found in database.</td></tr>`;
+                    allStudentsCache = [];
+                    populateBatchFilter([]);
+                    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:24px;">No student records found in database.</td></tr>`;
                     return;
                 }
 
                 const studentsList = [];
                 snap.forEach(docSnap => {
-                    studentsList.push({ id: docSnap.id, ...docSnap.data() });
+                    studentsList.push({ id: docSnap.id, rollNo: docSnap.id, ...docSnap.data() });
                 });
 
                 // Sort ascending by 12-digit regNo
@@ -2017,54 +2414,146 @@
                     return regA.localeCompare(regB, undefined, { numeric: true });
                 });
 
-                tbody.innerHTML = studentsList.map(s => `
-                    <tr style="cursor:pointer;" title="Click to inspect full details for ${s.id}" onclick="inspectStudentByRoll('${s.id}')">
-                        <td><strong>${s.id}</strong></td>
-                        <td>${formatRegNo(s.regNo) || '—'}</td>
-                        <td>${s.fullName || '—'}</td>
-                        <td>${s.batch || '—'}</td>
-                        <td>${s.cgpa ?? '—'}</td>
-                        <td>${s.attendance != null ? s.attendance + '%' : '—'}</td>
-                        <td>${s.accommodation || '—'}</td>
-                    </tr>
-                `).join('');
+                allStudentsCache = studentsList;
+                window.allStudentsCache = allStudentsCache;
+
+                // Dynamically extract every unique batch from the dataset (resilient to even 1-student batches like 2014-2018)
+                const uniqueBatches = Array.from(new Set(
+                    allStudentsCache.map(s => s.batch ? String(s.batch).trim() : '').filter(Boolean)
+                )).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+                populateBatchFilter(uniqueBatches);
+                applyStudentFilters();
 
                 showToast(`✅ Loaded ${studentsList.length} student records. Click any row to view complete details.`, 'success');
             } catch (err) {
                 console.error('[ViewAll]', err);
-                tbody.innerHTML = `<tr><td colspan="7" style="color:var(--danger);text-align:center;padding:20px;">${err.message}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" style="color:var(--danger);text-align:center;padding:20px;">${err.message}</td></tr>`;
                 showToast('❌ Failed: ' + err.message, 'error');
             }
         };
 
         /* ═══════════════════════════════════════════════════════════
-         * §20. DANGER ZONE: Global Phase Purge & Student Delete
+         * §20. DANGER ZONE: Granular Marks Purge, Bulk Deletion & Single Delete
          * ═══════════════════════════════════════════════════════════ */
-        window.updatePurgeHint = (phaseKey) => {
-            const hintEl = document.getElementById('purgeConfirmHint');
-            const inputEl = document.getElementById('purgeConfirmInput');
-            let targetKey = phaseKey;
+        window.onPurgeDeptChange = async () => {
+            const phaseSelect = document.getElementById('purgePhaseSel');
+            const customInp = document.getElementById('purgeCustomPhaseInput');
+            let phaseKey = phaseSelect ? phaseSelect.value.trim().toLowerCase() : '';
             if (phaseKey === 'custom') {
-                const customInp = document.getElementById('purgeCustomPhaseInput');
-                targetKey = customInp ? customInp.value.trim() : '';
+                phaseKey = customInp ? customInp.value.trim().toLowerCase() : '';
             }
-            if (targetKey && targetKey.trim()) {
-                const target = targetKey.trim().toUpperCase();
-                if (hintEl) hintEl.textContent = `DELETE ${target}`;
-                if (inputEl) inputEl.placeholder = `Type DELETE ${target} exactly…`;
-            } else {
-                if (hintEl) hintEl.textContent = 'DELETE {PHASE}';
-                if (inputEl) inputEl.placeholder = 'Type confirmation phrase exactly…';
+
+            const dept = (document.getElementById('purgeDeptSel')?.value || 'ALL').trim().toUpperCase();
+            const courseSel = document.getElementById('purgeCourseSel');
+            if (!courseSel) return;
+
+            function renderPurgeCourseOptions() {
+                let localMarksDB = null;
+                try {
+                    const rawLocal = localStorage.getItem('studentMarksDB');
+                    if (rawLocal) localMarksDB = JSON.parse(rawLocal);
+                } catch (e) {}
+
+                // Dynamic subject discovery: aggregate all common & isolated subjects strictly for dept, suppressing irrelevant subjects
+                const courses = extractDepartmentCourses(allStudentsCache, dept, phaseKey, localMarksDB);
+
+                const curVal = courseSel.value;
+                let html = '<option value="ALL">All Courses</option>';
+                courses.forEach(c => {
+                    html += `<option value="${c}">${c}</option>`;
+                });
+                courseSel.innerHTML = html;
+
+                if (courses.includes(curVal)) {
+                    courseSel.value = curVal;
+                } else {
+                    courseSel.value = 'ALL';
+                }
+
+                if (typeof window.updatePurgeSecurityHint === 'function') {
+                    window.updatePurgeSecurityHint();
+                }
+            }
+
+            // Immediately render courses synchronously so the user never sees an empty dropdown
+            renderPurgeCourseOptions();
+
+            // If allStudentsCache is cold/empty, asynchronously preload from Firestore and refresh options
+            if (!Array.isArray(allStudentsCache) || allStudentsCache.length === 0) {
+                try {
+                    const snap = await getDocs(collection(db, 'students'));
+                    if (!snap.empty) {
+                        allStudentsCache = snap.docs.map(docSnap => ({ id: docSnap.id, rollNo: docSnap.id, ...docSnap.data() }));
+                        window.allStudentsCache = allStudentsCache;
+                        renderPurgeCourseOptions();
+                    }
+                } catch (e) {
+                    console.warn('[Purge] Preload error:', e);
+                }
             }
         };
 
-        // Immediately bind purge listener to handle ES Module execution timing safely
-        function initPurgeListeners() {
-            const sel = document.getElementById('purgePhaseSel');
-            if (sel) {
-                sel.addEventListener('change', (e) => window.updatePurgeHint(e.target.value));
-                if (sel.value) window.updatePurgeHint(sel.value);
+        window.updatePurgeSecurityHint = () => {
+            const phaseSelect = document.getElementById('purgePhaseSel');
+            const customInp = document.getElementById('purgeCustomPhaseInput');
+            const deptSelect = document.getElementById('purgeDeptSel');
+            const courseSelect = document.getElementById('purgeCourseSel');
+            const hintEl = document.getElementById('purgeConfirmHint');
+            const inputEl = document.getElementById('purgeConfirmInput');
+
+            let phaseKey = phaseSelect ? phaseSelect.value.trim() : '';
+            if (phaseKey === 'custom') {
+                phaseKey = customInp ? customInp.value.trim() : '';
             }
+
+            const dept = (deptSelect?.value || 'ALL').trim().toUpperCase();
+            const course = (courseSelect?.value || 'ALL').trim().toUpperCase();
+
+            let phrase = 'DELETE {PHASE}';
+            if (phaseKey) {
+                const pUpper = phaseKey.toUpperCase();
+                if (dept !== 'ALL' && course !== 'ALL') {
+                    phrase = `DELETE ${pUpper} [${dept}] [${course}]`;
+                } else if (dept !== 'ALL') {
+                    phrase = `DELETE ${pUpper} [${dept}]`;
+                } else if (course !== 'ALL') {
+                    phrase = `DELETE ${pUpper} [ALL] [${course}]`;
+                } else {
+                    phrase = `DELETE ${pUpper}`;
+                }
+            }
+
+            if (hintEl) hintEl.textContent = phrase;
+            if (inputEl) inputEl.placeholder = `Type ${phrase} exactly…`;
+        };
+
+        window.updatePurgeHint = window.updatePurgeSecurityHint;
+
+        function initPurgeListeners() {
+            const phaseSel = document.getElementById('purgePhaseSel');
+            const deptSel = document.getElementById('purgeDeptSel');
+            const courseSel = document.getElementById('purgeCourseSel');
+
+            if (phaseSel) {
+                phaseSel.addEventListener('change', () => {
+                    if (window.onPurgeDeptChange) window.onPurgeDeptChange();
+                    else if (window.updatePurgeSecurityHint) window.updatePurgeSecurityHint();
+                });
+            }
+            if (deptSel) {
+                deptSel.addEventListener('change', () => {
+                    if (window.onPurgeDeptChange) window.onPurgeDeptChange();
+                });
+            }
+            if (courseSel) {
+                courseSel.addEventListener('change', () => {
+                    if (window.updatePurgeSecurityHint) window.updatePurgeSecurityHint();
+                });
+            }
+
+            // Immediately populate course dropdown on page load
+            if (window.onPurgeDeptChange) window.onPurgeDeptChange();
         }
 
         if (document.readyState === 'loading') {
@@ -2073,83 +2562,384 @@
             initPurgeListeners();
         }
 
+        /* ─────────────────────────────────────────────────────────────
+         * FEATURE 2: Granular Purging in Global Marks Phase Purge
+         * ───────────────────────────────────────────────────────────── */
         window.runGlobalPurge = async () => {
             const phaseSelect = document.getElementById('purgePhaseSel');
+            const customInp = document.getElementById('purgeCustomPhaseInput');
+            const deptSelect = document.getElementById('purgeDeptSel');
+            const courseSelect = document.getElementById('purgeCourseSel');
             const confirmInput = document.getElementById('purgeConfirmInput');
 
             let phaseKey = phaseSelect ? phaseSelect.value.trim() : '';
             if (phaseKey === 'custom') {
-                const customInp = document.getElementById('purgeCustomPhaseInput');
                 phaseKey = customInp ? customInp.value.trim().toLowerCase() : '';
             }
 
+            const dept = (deptSelect?.value || 'ALL').trim().toUpperCase();
+            const course = (courseSelect?.value || 'ALL').trim().toUpperCase();
             const confirmText = confirmInput ? confirmInput.value.trim() : '';
 
             if (!phaseKey) {
-                alert('Please select or enter an evaluation phase to purge.');
+                showToast('Please select or enter an evaluation phase to purge.', 'error');
                 return;
             }
 
-            const expectedConfirm = `DELETE ${phaseKey.toUpperCase()}`;
-            
-            // Flexible case-insensitive verification (e.g. "DELETE CT1" or "delete ct1")
-            if (!confirmText || confirmText.toUpperCase() !== expectedConfirm) {
+            let expectedConfirm = `DELETE ${phaseKey.toUpperCase()}`;
+            if (dept !== 'ALL' && course !== 'ALL') {
+                expectedConfirm = `DELETE ${phaseKey.toUpperCase()} [${dept}] [${course}]`;
+            } else if (dept !== 'ALL') {
+                expectedConfirm = `DELETE ${phaseKey.toUpperCase()} [${dept}]`;
+            } else if (course !== 'ALL') {
+                expectedConfirm = `DELETE ${phaseKey.toUpperCase()} [ALL] [${course}]`;
+            }
+
+            if (!confirmText || confirmText.toUpperCase() !== expectedConfirm.toUpperCase()) {
                 alert(`Security Verification Failed!\n\nYou must type "${expectedConfirm}" into the confirmation box.\n(You entered: "${confirmText}")`);
                 return;
             }
 
             const isConfirmed = confirm(
-                `⚠️ DANGER: ARE YOU ABSOLUTELY SURE?\n\nThis action will PERMANENTLY ERASE evaluation phase "${phaseKey.toUpperCase()}" for ALL students in the database.\n\nThis operation cannot be undone!`
+                `⚠️ DANGER: ARE YOU ABSOLUTELY SURE?\n\n` +
+                `Target Phase: ${phaseKey.toUpperCase()}\n` +
+                `Department: ${dept}\n` +
+                `Course / Subject: ${course}\n\n` +
+                `This action will PERMANENTLY ERASE the specified marks from the database and cannot be undone!`
             );
-
             if (!isConfirmed) return;
 
             try {
+                showToast('⏳ Executing Granular Purge…', 'info');
                 const studentsSnap = await getDocs(collection(db, 'students'));
                 if (studentsSnap.empty) {
                     alert('No student records found in database.');
                     return;
                 }
 
-                // Delete nested marks map field across all student documents
-                const updatePromises = studentsSnap.docs.map(docSnap => {
-                    const docRef = doc(db, 'students', docSnap.id);
-                    return updateDoc(docRef, {
-                        [`marks.${phaseKey}`]: deleteField()
+                let targetDocs = studentsSnap.docs;
+                if (dept !== 'ALL') {
+                    targetDocs = targetDocs.filter(d => {
+                        const sData = d.data();
+                        const sDept = (sData.department || '').trim().toUpperCase();
+                        return sDept === dept;
                     });
-                });
+                }
 
-                await Promise.all(updatePromises);
+                if (targetDocs.length === 0) {
+                    alert(`No student records found matching department "${dept}".`);
+                    return;
+                }
 
-                // Clear purged phase from local browser storage cache as well
+                const updates = [];
+                const updatedRollNos = [];
+
+                for (const docSnap of targetDocs) {
+                    const data = docSnap.data();
+                    const phaseMarks = data.marks?.[phaseKey];
+                    if (!phaseMarks || typeof phaseMarks !== 'object') continue;
+
+                    const docRef = doc(db, 'students', docSnap.id);
+                    if (course === 'ALL') {
+                        // Purge entire phase map
+                        updates.push(updateDoc(docRef, {
+                            [`marks.${phaseKey}`]: deleteField()
+                        }));
+                        updatedRollNos.push(docSnap.id);
+                    } else {
+                        // Purge only exact subject within phase map
+                        if (phaseMarks[course] !== undefined || Object.prototype.hasOwnProperty.call(phaseMarks, course)) {
+                            updates.push(updateDoc(docRef, {
+                                [`marks.${phaseKey}.${course}`]: deleteField()
+                            }));
+                            updatedRollNos.push(docSnap.id);
+                        }
+                    }
+                }
+
+                if (updates.length === 0) {
+                    alert(`No matching mark entries found for Phase: ${phaseKey.toUpperCase()}, Dept: ${dept}, Course: ${course}.`);
+                    return;
+                }
+
+                await Promise.all(updates);
+
+                // LocalStorage synchronization
                 try {
                     const rawLocal = localStorage.getItem('studentMarksDB');
                     if (rawLocal) {
                         const dbMap = JSON.parse(rawLocal);
-                        for (const rNo in dbMap) {
-                            if (dbMap[rNo]) {
-                                for (const ph in dbMap[rNo]) {
-                                    if (ph.toLowerCase() === phaseKey.toLowerCase()) {
-                                        delete dbMap[rNo][ph];
-                                    }
+                        updatedRollNos.forEach(rNo => {
+                            if (dbMap[rNo] && dbMap[rNo][phaseKey]) {
+                                if (course === 'ALL') {
+                                    delete dbMap[rNo][phaseKey];
+                                } else {
+                                    delete dbMap[rNo][phaseKey][course];
                                 }
                             }
-                        }
+                        });
                         localStorage.setItem('studentMarksDB', JSON.stringify(dbMap));
                     }
                 } catch (e) { }
 
-                alert(`✅ Global Purge Complete!\n\nSuccessfully deleted marks phase "${phaseKey.toUpperCase()}" across ${studentsSnap.docs.length} student record(s).`);
+                alert(`✅ Granular Purge Complete!\n\nPhase: ${phaseKey.toUpperCase()}\nDepartment: ${dept}\nCourse: ${course}\nRecords Affected: ${updates.length}`);
 
-                // Reset confirmation inputs & UI state
                 if (confirmInput) confirmInput.value = '';
                 if (phaseSelect) phaseSelect.value = '';
-                window.updatePurgeHint('');
+                window.updatePurgeSecurityHint();
                 if (typeof refreshAdminUI === 'function') refreshAdminUI('purge');
 
             } catch (err) {
-                console.error('[Global Purge Error]', err);
-                alert(`❌ Failed to execute Global Marks Phase Purge: ${err.message}`);
+                console.error('[Granular Purge Error]', err);
+                alert(`❌ Failed to execute Granular Marks Phase Purge: ${err.message}`);
+            }
+        };
+
+        /* ─────────────────────────────────────────────────────────────
+         * FEATURE 1: Bulk Student Deletion via File Upload (Danger Zone)
+         * ───────────────────────────────────────────────────────────── */
+        window.runBulkStudentDeletion = async () => {
+            const file = bulkDeleteFile || currentFiles['bulkDelete'];
+            if (!file) {
+                showToast('No file selected for bulk deletion.', 'error');
+                return;
+            }
+
+            const confirmInput = document.getElementById('bulkDeleteConfirmInput');
+            const confirmText = confirmInput ? confirmInput.value.trim().toUpperCase() : '';
+            if (confirmText !== 'DELETE BULK STUDENTS') {
+                alert('Security Verification Failed!\n\nYou must type "DELETE BULK STUDENTS" exactly into the confirmation box.');
+                return;
+            }
+
+            const isStrict = document.getElementById('bulkDeleteStrictTx')?.checked;
+            const resultContainer = document.getElementById('bulkDeleteResult');
+
+            const isConfirmed = confirm(
+                `⚠️ DANGER: ARE YOU ABSOLUTELY SURE?\n\n` +
+                `You are about to execute BULK STUDENT DELETION from file: "${file.name}".\n` +
+                (isStrict ? `Strict Transaction Mode: ACTIVE (Will abort on ANY error)\n\n` : `Fault-Tolerant Mode: ACTIVE (Will delete valid records and report errors)\n\n`) +
+                `This action permanently removes student records from Firestore and CANNOT be undone!`
+            );
+            if (!isConfirmed) return;
+
+            const btn = document.getElementById('bulkDeleteBtn');
+            btn.textContent = '⏳ Processing Bulk Deletions…';
+            btn.disabled = true;
+
+            try {
+                const data = await file.arrayBuffer();
+                const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                const rawJson = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+
+                if (!rawJson || rawJson.length < 2) {
+                    throw new Error('The uploaded file is empty or missing data rows.');
+                }
+
+                const headers = rawJson[0].map(h => String(h).trim().toLowerCase().replace(/[^a-z0-9]/g, ''));
+                const rollIdx = headers.findIndex(h => ['rollno', 'roll_no', 'roll', 'regno', 'reg_no', 'id'].includes(h));
+                const dobIdx = headers.findIndex(h => ['dob', 'dateofbirth', 'date_of_birth', 'birthdate', 'birth_date'].includes(h));
+
+                const requireDob = document.getElementById('bulkDeleteRequireDob')?.checked ?? true;
+
+                if (rollIdx === -1) {
+                    throw new Error("File must contain a 'rollNo' or 'regNo' header column.");
+                }
+
+                if (requireDob && dobIdx === -1) {
+                    throw new Error("File must contain a 'dob' header column when 'Validate Date of Birth' is enabled. (Uncheck 'Validate Date of Birth' to delete by Roll No only).");
+                }
+
+                // Build RegNo -> RollNo index for resilient student resolution
+                const regNoMap = await buildRegNoMap();
+
+                const validDeletions = [];
+                const errors = [];
+                let totalRows = 0;
+
+                for (let i = 1; i < rawJson.length; i++) {
+                    const row = rawJson[i];
+                    if (!row || row.every(cell => String(cell).trim() === '')) continue;
+                    totalRows++;
+
+                    const rawRoll = String(row[rollIdx] || '').trim();
+                    const rawDob = (dobIdx !== -1) ? row[dobIdx] : '';
+
+                    if (!rawRoll) {
+                        errors.push({ row: i + 1, rollNo: 'N/A', reason: 'Missing rollNo/regNo in file row' });
+                        continue;
+                    }
+                    if (requireDob && (rawDob === undefined || rawDob === null || String(rawDob).trim() === '')) {
+                        errors.push({ row: i + 1, rollNo: rawRoll, reason: 'Missing DOB in file row (required when Validate Date of Birth is checked)' });
+                        continue;
+                    }
+
+                    const rawUpper = rawRoll.toUpperCase().replace(/[\u00A0\s]+/g, '');
+                    const fmtVal = formatRegNo(rawRoll);
+                    const resolvedRoll = regNoMap[rawRoll] || regNoMap[rawUpper] || regNoMap[fmtVal] || rawUpper;
+                    const normFileDob = normalizeDate(rawDob);
+
+                    try {
+                        let studentDocRef = doc(db, 'students', resolvedRoll);
+                        let snap = await getDoc(studentDocRef);
+
+                        // Fallback 1: Try raw uppercase
+                        if (!snap.exists() && rawUpper !== resolvedRoll) {
+                            studentDocRef = doc(db, 'students', rawUpper);
+                            snap = await getDoc(studentDocRef);
+                        }
+
+                        // Fallback 2: Query Firestore collection by rollNo field
+                        if (!snap.exists()) {
+                            const qRoll = query(collection(db, 'students'), where('rollNo', '==', resolvedRoll));
+                            const snapRoll = await getDocs(qRoll);
+                            if (!snapRoll.empty) {
+                                snap = snapRoll.docs[0];
+                                studentDocRef = doc(db, 'students', snap.id);
+                            }
+                        }
+
+                        // Fallback 3: Query Firestore collection by regNo field
+                        if (!snap.exists()) {
+                            const qReg = query(collection(db, 'students'), where('regNo', '==', resolvedRoll));
+                            const snapReg = await getDocs(qReg);
+                            if (!snapReg.empty) {
+                                snap = snapReg.docs[0];
+                                studentDocRef = doc(db, 'students', snap.id);
+                            }
+                        }
+
+                        if (!snap.exists()) {
+                            errors.push({
+                                row: i + 1,
+                                rollNo: resolvedRoll,
+                                reason: `Record "${resolvedRoll}" not found in database (may have already been deleted)`
+                            });
+                            continue;
+                        }
+
+                        if (requireDob) {
+                            const actualDob = snap.data().dob;
+                            const isMatch = areDatesMatching(rawDob, actualDob);
+
+                            if (!isMatch) {
+                                const cleanProvidedDob = (rawDob instanceof Date)
+                                    ? `${rawDob.getFullYear()}-${String(rawDob.getMonth() + 1).padStart(2, '0')}-${String(rawDob.getDate()).padStart(2, '0')}`
+                                    : String(rawDob || '').trim();
+                                const normActualDob = normalizeDate(actualDob);
+                                errors.push({
+                                    row: i + 1,
+                                    rollNo: resolvedRoll,
+                                    reason: `DOB mismatch (Provided: "${cleanProvidedDob}" [${normFileDob}], DB: "${actualDob || 'empty'}" [${normActualDob}])`
+                                });
+                                continue;
+                            }
+                        }
+
+                        validDeletions.push({ rollNo: snap.id, ref: studentDocRef });
+
+                    } catch (fetchErr) {
+                        errors.push({ row: i + 1, rollNo: resolvedRoll, reason: `Lookup failed: ${fetchErr.message}` });
+                    }
+                }
+
+                // Strict Transaction Abort Check
+                if (isStrict && errors.length > 0) {
+                    if (resultContainer) {
+                        resultContainer.style.display = 'block';
+                        resultContainer.innerHTML = `
+                            <div style="background:rgba(255,69,58,0.1);border:1px solid var(--danger);border-radius:var(--radius-md);padding:14px;margin-bottom:12px;">
+                                <div style="color:var(--danger);font-weight:700;font-size:14px;margin-bottom:6px;">
+                                    ⛔ STRICT TRANSACTION ABORTED
+                                </div>
+                                <div style="font-size:12px;color:var(--text-secondary);">
+                                    Strict Mode is active. Found <strong>${errors.length} error(s)</strong> out of ${totalRows} row(s). <strong>Zero records were deleted.</strong>
+                                </div>
+                            </div>
+                            <div style="max-height:220px;overflow-y:auto;background:rgba(0,0,0,0.3);border-radius:var(--radius-sm);padding:8px;font-size:12px;">
+                                ${errors.map(e => `<div style="color:var(--danger);padding:3px 0;">• Row ${e.row} [${e.rollNo}]: ${e.reason}</div>`).join('')}
+                            </div>
+                        `;
+                    }
+                    showToast(`⛔ Strict Transaction Aborted: ${errors.length} validation failure(s).`, 'error');
+                    return;
+                }
+
+                // Execute Batched Deletions in chunks of <= 400
+                let deletedCount = 0;
+                if (validDeletions.length > 0) {
+                    const chunkSize = 400;
+                    for (let c = 0; c < validDeletions.length; c += chunkSize) {
+                        const chunk = validDeletions.slice(c, c + chunkSize);
+                        const batch = writeBatch(db);
+                        chunk.forEach(item => batch.delete(item.ref));
+                        await batch.commit();
+                        deletedCount += chunk.length;
+                    }
+
+                    // Synchronize local cache & studentMarksDB
+                    try {
+                        const raw = localStorage.getItem('studentMarksDB');
+                        if (raw) {
+                            const dbMap = JSON.parse(raw);
+                            validDeletions.forEach(item => { delete dbMap[item.rollNo]; });
+                            localStorage.setItem('studentMarksDB', JSON.stringify(dbMap));
+                        }
+                    } catch (e) { }
+
+                    if (Array.isArray(allStudentsCache)) {
+                        const deletedSet = new Set(validDeletions.map(v => v.rollNo));
+                        allStudentsCache = allStudentsCache.filter(s => !deletedSet.has(s.rollNo || s.id));
+                        window.allStudentsCache = allStudentsCache;
+                    }
+                }
+
+                // Render Post-Process Detailed Report
+                if (resultContainer) {
+                    resultContainer.style.display = 'block';
+                    resultContainer.innerHTML = `
+                        <div style="background:rgba(255,255,255,0.03);border:1px solid var(--glass-border);border-radius:var(--radius-md);padding:14px;margin-bottom:12px;">
+                            <div style="font-weight:700;font-size:14px;margin-bottom:8px;color:${errors.length > 0 ? 'var(--warning)' : 'var(--success)'};">
+                                ${errors.length > 0 ? '⚠️ Bulk Deletion Completed with Warnings' : '✅ Bulk Deletion Successful'}
+                            </div>
+                            <div style="display:flex;gap:12px;font-size:12px;flex-wrap:wrap;">
+                                <span style="background:rgba(48,209,88,0.15);color:var(--success);padding:4px 8px;border-radius:4px;">
+                                    Deleted: <strong>${deletedCount}</strong>
+                                </span>
+                                <span style="background:rgba(255,69,58,0.15);color:var(--danger);padding:4px 8px;border-radius:4px;">
+                                    Errors/Skipped: <strong>${errors.length}</strong>
+                                </span>
+                                <span style="background:rgba(255,255,255,0.08);color:var(--text-secondary);padding:4px 8px;border-radius:4px;">
+                                    Total Evaluated: <strong>${totalRows}</strong>
+                                </span>
+                            </div>
+                        </div>
+                        ${errors.length > 0 ? `
+                            <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px;">Validation Failures:</div>
+                            <div style="max-height:200px;overflow-y:auto;background:rgba(0,0,0,0.3);border-radius:var(--radius-sm);padding:8px;font-size:12px;">
+                                ${errors.map(e => `<div style="color:var(--danger);padding:3px 0;">• Row ${e.row} [${e.rollNo}]: ${e.reason}</div>`).join('')}
+                            </div>
+                        ` : ''}
+                    `;
+                }
+
+                showToast(
+                    `✅ Bulk deletion complete: ${deletedCount} student(s) permanently deleted.`,
+                    errors.length > 0 ? 'warning' : 'success'
+                );
+                refreshAdminUI('delete');
+
+            } catch (err) {
+                console.error('[Bulk Deletion Error]', err);
+                showToast(`❌ Bulk Deletion failed: ${err.message}`, 'error');
+                if (resultContainer) {
+                    resultContainer.style.display = 'block';
+                    resultContainer.innerHTML = `<div style="color:var(--danger);padding:10px;">❌ Error: ${err.message}</div>`;
+                }
+            } finally {
+                btn.textContent = '🗑 Execute Bulk Deletion';
+                btn.disabled = false;
             }
         };
 
@@ -2164,7 +2954,7 @@
                 const snap = await getDoc(ref);
 
                 if (!snap.exists()) { showToast(`❌ Roll No "${rollNo}" not found.`, 'error'); return; }
-                if (normalizeDate(snap.data().dob) !== normalizeDate(dob)) { showToast('❌ DOB verification failed.', 'error'); return; }
+                if (!areDatesMatching(dob, snap.data().dob)) { showToast('❌ DOB verification failed.', 'error'); return; }
 
                 await deleteDoc(ref);
                 showToast(`✅ Student "${rollNo}" permanently deleted.`, 'success');

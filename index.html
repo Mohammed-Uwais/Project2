@@ -8,9 +8,19 @@
         content="Student Information System — Secure student login portal for AI & Data Science department.">
     <title>Student Portal — Secure Login</title>
     <link rel="stylesheet" href="style.css">
+    <script src="theme.js"></script>
 </head>
 
 <body>
+
+    <!-- ── Theme Toggle Button (Top-Right) ── -->
+    <div style="position:fixed;top:24px;right:24px;z-index:999;">
+        <button class="theme-toggle-btn" onclick="togglePortalTheme()" aria-label="Toggle Light/Dark Theme" title="Toggle Light / Dark Mode">
+            <span class="theme-icon sun-icon">☀️</span>
+            <span class="theme-icon moon-icon">🌙</span>
+            <span class="theme-toggle-thumb"></span>
+        </button>
+    </div>
 
     <!-- ── Login Card ── -->
     <div class="login-container glass-panel">
