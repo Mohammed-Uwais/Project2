@@ -6,10 +6,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Command Center | Student System</title>
     <link rel="stylesheet" href="style.css">
-    <script>
-        document.documentElement.setAttribute('data-theme', 'dark');
-        document.documentElement.classList.remove('light-mode');
-    </script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 
@@ -639,7 +635,12 @@
                 document.getElementById('loginGate').style.display = 'none';
                 document.getElementById('adminApp').style.display = 'flex';
                 document.getElementById('adminEmailDisplay').textContent = user.email;
-                loadPortalConfigIntoSettings(); // Pre-populate settings panel
+                if (typeof loadPortalConfigIntoSettings === 'function') {
+                    loadPortalConfigIntoSettings(); // Pre-populate settings panel
+                }
+                if (typeof window.onPurgeDeptChange === 'function') {
+                    window.onPurgeDeptChange(true); // Load live published courses from Firestore
+                }
             }
         });
 
@@ -699,7 +700,7 @@
             // Auto close mobile sidebar when navigating on small screens
             document.querySelector('.sidebar')?.classList.remove('mobile-open');
             if (viewName === 'danger' && typeof window.onPurgeDeptChange === 'function') {
-                window.onPurgeDeptChange();
+                window.onPurgeDeptChange(true);
             }
         };
 
@@ -2436,7 +2437,7 @@
         /* ═══════════════════════════════════════════════════════════
          * §20. DANGER ZONE: Granular Marks Purge, Bulk Deletion & Single Delete
          * ═══════════════════════════════════════════════════════════ */
-        window.onPurgeDeptChange = async () => {
+        window.onPurgeDeptChange = async (forceRefresh = false) => {
             const phaseSelect = document.getElementById('purgePhaseSel');
             const customInp = document.getElementById('purgeCustomPhaseInput');
             let phaseKey = phaseSelect ? phaseSelect.value.trim().toLowerCase() : '';
@@ -2449,14 +2450,8 @@
             if (!courseSel) return;
 
             function renderPurgeCourseOptions() {
-                let localMarksDB = null;
-                try {
-                    const rawLocal = localStorage.getItem('studentMarksDB');
-                    if (rawLocal) localMarksDB = JSON.parse(rawLocal);
-                } catch (e) {}
-
-                // Dynamic subject discovery: aggregate all common & isolated subjects strictly for dept, suppressing irrelevant subjects
-                const courses = extractDepartmentCourses(allStudentsCache, dept, phaseKey, localMarksDB);
+                // Strictly derive courses from live Firestore-backed records (never stale localStorage)
+                const courses = extractDepartmentCourses(allStudentsCache, dept, phaseKey, null);
 
                 const curVal = courseSel.value;
                 let html = '<option value="ALL">All Courses</option>';
@@ -2476,18 +2471,16 @@
                 }
             }
 
-            // Immediately render courses synchronously so the user never sees an empty dropdown
+            // Immediately render from current Firestore cache
             renderPurgeCourseOptions();
 
-            // If allStudentsCache is cold/empty, asynchronously preload from Firestore and refresh options
-            if (!Array.isArray(allStudentsCache) || allStudentsCache.length === 0) {
+            // Only query Firestore once authenticated; refresh on explicit forceRefresh or cold cache
+            if (auth.currentUser && (forceRefresh || !Array.isArray(allStudentsCache) || allStudentsCache.length === 0)) {
                 try {
                     const snap = await getDocs(collection(db, 'students'));
-                    if (!snap.empty) {
-                        allStudentsCache = snap.docs.map(docSnap => ({ id: docSnap.id, rollNo: docSnap.id, ...docSnap.data() }));
-                        window.allStudentsCache = allStudentsCache;
-                        renderPurgeCourseOptions();
-                    }
+                    allStudentsCache = snap.docs.map(docSnap => ({ id: docSnap.id, rollNo: docSnap.id, ...docSnap.data() }));
+                    window.allStudentsCache = allStudentsCache;
+                    renderPurgeCourseOptions();
                 } catch (e) {
                     console.warn('[Purge] Preload error:', e);
                 }
@@ -2578,7 +2571,8 @@
             }
 
             const dept = (deptSelect?.value || 'ALL').trim().toUpperCase();
-            const course = (courseSelect?.value || 'ALL').trim().toUpperCase();
+            const courseRaw = (courseSelect?.value || 'ALL').trim();
+            const course = courseRaw.toUpperCase();
             const confirmText = confirmInput ? confirmInput.value.trim() : '';
 
             if (!phaseKey) {
@@ -2619,10 +2613,11 @@
 
                 let targetDocs = studentsSnap.docs;
                 if (dept !== 'ALL') {
+                    const normTarget = normalizeDepartment(dept);
                     targetDocs = targetDocs.filter(d => {
                         const sData = d.data();
-                        const sDept = (sData.department || '').trim().toUpperCase();
-                        return sDept === dept;
+                        const sDept = normalizeDepartment(sData.department || sData.dept || '');
+                        return sDept === normTarget;
                     });
                 }
 
@@ -2647,12 +2642,15 @@
                         }));
                         updatedRollNos.push(docSnap.id);
                     } else {
-                        // Purge only exact subject within phase map
-                        if (phaseMarks[course] !== undefined || Object.prototype.hasOwnProperty.call(phaseMarks, course)) {
+                        // Purge only exact subject within phase map (preserve original subject key casing)
+                        const matchedSubjectKey = Object.keys(phaseMarks).find(
+                            k => k === courseRaw || k.toUpperCase() === course
+                        );
+                        if (matchedSubjectKey !== undefined) {
                             updates.push(updateDoc(docRef, {
-                                [`marks.${phaseKey}.${course}`]: deleteField()
+                                [`marks.${phaseKey}.${matchedSubjectKey}`]: deleteField()
                             }));
-                            updatedRollNos.push(docSnap.id);
+                            updatedRollNos.push({ id: docSnap.id, key: matchedSubjectKey });
                         }
                     }
                 }
@@ -2669,12 +2667,14 @@
                     const rawLocal = localStorage.getItem('studentMarksDB');
                     if (rawLocal) {
                         const dbMap = JSON.parse(rawLocal);
-                        updatedRollNos.forEach(rNo => {
+                        updatedRollNos.forEach(entry => {
+                            const rNo = typeof entry === 'string' ? entry : entry.id;
+                            const sKey = typeof entry === 'string' ? course : entry.key;
                             if (dbMap[rNo] && dbMap[rNo][phaseKey]) {
                                 if (course === 'ALL') {
                                     delete dbMap[rNo][phaseKey];
                                 } else {
-                                    delete dbMap[rNo][phaseKey][course];
+                                    delete dbMap[rNo][phaseKey][sKey];
                                 }
                             }
                         });
@@ -2687,6 +2687,7 @@
                 if (confirmInput) confirmInput.value = '';
                 if (phaseSelect) phaseSelect.value = '';
                 window.updatePurgeSecurityHint();
+                if (typeof window.onPurgeDeptChange === 'function') await window.onPurgeDeptChange(true);
                 if (typeof refreshAdminUI === 'function') refreshAdminUI('purge');
 
             } catch (err) {
@@ -2892,6 +2893,7 @@
                         const deletedSet = new Set(validDeletions.map(v => v.rollNo));
                         allStudentsCache = allStudentsCache.filter(s => !deletedSet.has(s.rollNo || s.id));
                         window.allStudentsCache = allStudentsCache;
+                        if (typeof window.onPurgeDeptChange === 'function') window.onPurgeDeptChange();
                     }
                 }
 
@@ -2957,6 +2959,11 @@
                 if (!areDatesMatching(dob, snap.data().dob)) { showToast('❌ DOB verification failed.', 'error'); return; }
 
                 await deleteDoc(ref);
+                if (Array.isArray(allStudentsCache)) {
+                    allStudentsCache = allStudentsCache.filter(s => (s.rollNo || s.id) !== rollNo);
+                    window.allStudentsCache = allStudentsCache;
+                    if (typeof window.onPurgeDeptChange === 'function') window.onPurgeDeptChange();
+                }
                 showToast(`✅ Student "${rollNo}" permanently deleted.`, 'success');
                 refreshAdminUI('delete');
             } catch (err) {

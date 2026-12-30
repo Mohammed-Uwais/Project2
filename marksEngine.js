@@ -213,26 +213,27 @@ export function renderProgressiveMarksTable(container, marksMap) {
     // Standard ordered test keys
     const CANONICAL_ORDER = ['ct1', 'cat1', 'as1', 'ct2', 'cat2', 'as2', 'total'];
 
-    // 1. Discover all active test types that have actual score entries
+    // 1. Discover all active test types that have at least one published (non-empty) score entry
+    const hasPublishedScore = (phaseObj) => {
+        if (!phaseObj || typeof phaseObj !== 'object') return false;
+        return Object.values(phaseObj).some(v => v !== undefined && v !== null && String(v).trim() !== '');
+    };
+
     const activeTestKeys = [];
     const allFoundKeys = Object.keys(marksMap);
 
     // Add canonical keys in order if present
     for (const key of CANONICAL_ORDER) {
         const matchingKey = allFoundKeys.find(k => k.toLowerCase() === key);
-        if (matchingKey && marksMap[matchingKey] && typeof marksMap[matchingKey] === 'object') {
-            if (Object.keys(marksMap[matchingKey]).length > 0) {
-                activeTestKeys.push(matchingKey);
-            }
+        if (matchingKey && hasPublishedScore(marksMap[matchingKey])) {
+            activeTestKeys.push(matchingKey);
         }
     }
 
     // Add any non-canonical custom phase maps
     for (const key of allFoundKeys) {
-        if (!activeTestKeys.includes(key) && typeof marksMap[key] === 'object' && marksMap[key] !== null) {
-            if (Object.keys(marksMap[key]).length > 0) {
-                activeTestKeys.push(key);
-            }
+        if (!activeTestKeys.includes(key) && hasPublishedScore(marksMap[key])) {
+            activeTestKeys.push(key);
         }
     }
 
@@ -246,15 +247,29 @@ export function renderProgressiveMarksTable(container, marksMap) {
         return;
     }
 
-    // 2. Discover all unique subject names across all active test types
+    // 2. Discover all unique subject names that have at least one published (non-empty) score
     const subjectsSet = new Set();
     for (const testKey of activeTestKeys) {
         const scores = marksMap[testKey];
         if (scores && typeof scores === 'object') {
-            Object.keys(scores).forEach(subj => subjectsSet.add(subj));
+            Object.entries(scores).forEach(([subj, val]) => {
+                if (val !== undefined && val !== null && String(val).trim() !== '') {
+                    subjectsSet.add(subj);
+                }
+            });
         }
     }
     const subjectsList = Array.from(subjectsSet).sort();
+
+    if (subjectsList.length === 0) {
+        el.innerHTML = `
+            <div class="empty-state">
+                <p style="font-size:32px;margin-bottom:12px;">📋</p>
+                <p>No evaluation test scores available.</p>
+            </div>
+        `;
+        return;
+    }
 
     // 3. Build Progressive Matrix Table HTML
     let tableHtml = `
@@ -382,23 +397,21 @@ export function extractDepartmentCourses(students = [], targetDept = 'ALL', phas
             if (!isAll && sDept !== normTargetDept) return;
 
             if (s.marks && typeof s.marks === 'object') {
-                if (targetPhase) {
-                    const ph = s.marks[targetPhase];
-                    if (ph && typeof ph === 'object') {
-                        Object.keys(ph).forEach(k => {
-                            const clean = String(k).trim();
-                            if (clean) discoveredCourses.add(clean);
-                        });
-                    }
-                } else {
-                    Object.values(s.marks).forEach(ph => {
-                        if (ph && typeof ph === 'object') {
-                            Object.keys(ph).forEach(k => {
-                                const clean = String(k).trim();
-                                if (clean) discoveredCourses.add(clean);
-                            });
+                const collectPublishedKeys = (phaseObj) => {
+                    if (!phaseObj || typeof phaseObj !== 'object') return;
+                    Object.entries(phaseObj).forEach(([k, v]) => {
+                        const clean = String(k).trim();
+                        if (clean && v !== undefined && v !== null && String(v).trim() !== '') {
+                            discoveredCourses.add(clean);
                         }
                     });
+                };
+
+                if (targetPhase) {
+                    const matchedPhaseKey = Object.keys(s.marks).find(pk => pk.toLowerCase() === targetPhase);
+                    if (matchedPhaseKey) collectPublishedKeys(s.marks[matchedPhaseKey]);
+                } else {
+                    Object.values(s.marks).forEach(ph => collectPublishedKeys(ph));
                 }
             }
         });
@@ -428,23 +441,21 @@ export function extractDepartmentCourses(students = [], targetDept = 'ALL', phas
                 continue;
             }
 
-            if (targetPhase) {
-                const ph = phases[targetPhase];
-                if (ph && typeof ph === 'object') {
-                    Object.keys(ph).forEach(k => {
-                        const clean = String(k).trim();
-                        if (clean) discoveredCourses.add(clean);
-                    });
-                }
-            } else {
-                Object.values(phases).forEach(ph => {
-                    if (ph && typeof ph === 'object') {
-                        Object.keys(ph).forEach(k => {
-                            const clean = String(k).trim();
-                            if (clean) discoveredCourses.add(clean);
-                        });
+            const collectPublishedLocalKeys = (phaseObj) => {
+                if (!phaseObj || typeof phaseObj !== 'object') return;
+                Object.entries(phaseObj).forEach(([k, v]) => {
+                    const clean = String(k).trim();
+                    if (clean && v !== undefined && v !== null && String(v).trim() !== '') {
+                        discoveredCourses.add(clean);
                     }
                 });
+            };
+
+            if (targetPhase) {
+                const matchedPhaseKey = Object.keys(phases).find(pk => pk.toLowerCase() === targetPhase);
+                if (matchedPhaseKey) collectPublishedLocalKeys(phases[matchedPhaseKey]);
+            } else {
+                Object.values(phases).forEach(ph => collectPublishedLocalKeys(ph));
             }
         }
     }

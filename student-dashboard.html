@@ -7,7 +7,6 @@
     <meta name="description" content="Student Information System — Your personal academic dashboard.">
     <title>Student Portal | Dashboard</title>
     <link rel="stylesheet" href="style.css">
-    <script src="theme.js"></script>
 </head>
 
 <body>
@@ -37,11 +36,6 @@
             </nav>
 
             <div style="display:flex;align-items:center;gap:12px;">
-                <button class="theme-toggle-btn" onclick="togglePortalTheme()" aria-label="Toggle Light/Dark Theme" title="Toggle Light / Dark Mode">
-                    <span class="theme-icon sun-icon">☀️</span>
-                    <span class="theme-icon moon-icon">🌙</span>
-                    <span class="theme-toggle-thumb"></span>
-                </button>
                 <button class="btn-logout" id="logoutBtn" aria-label="Logout">Logout</button>
             </div>
         </header>
@@ -329,24 +323,25 @@
                 return;
             }
 
+            const hasPublishedScore = (phaseObj) => {
+                if (!phaseObj || typeof phaseObj !== 'object') return false;
+                return Object.values(phaseObj).some(v => v !== undefined && v !== null && String(v).trim() !== '');
+            };
+
             const CANONICAL_ORDER = ['ct1', 'cat1', 'as1', 'ct2', 'cat2', 'as2', 'total'];
             const activeTestKeys = [];
             const allFoundKeys = Object.keys(marksMap);
 
             for (const key of CANONICAL_ORDER) {
                 const matchingKey = allFoundKeys.find(k => k.toLowerCase() === key);
-                if (matchingKey && marksMap[matchingKey] && typeof marksMap[matchingKey] === 'object') {
-                    if (Object.keys(marksMap[matchingKey]).length > 0) {
-                        activeTestKeys.push(matchingKey);
-                    }
+                if (matchingKey && hasPublishedScore(marksMap[matchingKey])) {
+                    activeTestKeys.push(matchingKey);
                 }
             }
 
             for (const key of allFoundKeys) {
-                if (!activeTestKeys.includes(key) && typeof marksMap[key] === 'object' && marksMap[key] !== null) {
-                    if (Object.keys(marksMap[key]).length > 0) {
-                        activeTestKeys.push(key);
-                    }
+                if (!activeTestKeys.includes(key) && hasPublishedScore(marksMap[key])) {
+                    activeTestKeys.push(key);
                 }
             }
 
@@ -364,10 +359,24 @@
             for (const testKey of activeTestKeys) {
                 const scores = marksMap[testKey];
                 if (scores && typeof scores === 'object') {
-                    Object.keys(scores).forEach(subj => subjectsSet.add(subj));
+                    Object.entries(scores).forEach(([subj, val]) => {
+                        if (val !== undefined && val !== null && String(val).trim() !== '') {
+                            subjectsSet.add(subj);
+                        }
+                    });
                 }
             }
             const subjectsList = Array.from(subjectsSet).sort();
+
+            if (subjectsList.length === 0) {
+                el.innerHTML = `
+                    <div class="empty-state">
+                        <p style="font-size:32px;margin-bottom:12px;">📋</p>
+                        <p>No evaluation test scores available.</p>
+                    </div>
+                `;
+                return;
+            }
 
             let tableHtml = `
                 <div class="matrix-table-wrapper">

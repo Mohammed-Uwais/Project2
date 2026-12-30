@@ -59,7 +59,7 @@ The repository consists of the following core files and test dataset packages:
     *   **Danger Zone**: Global Marks Phase Purge (`deleteField()`) requiring security phrase confirmation (`DELETE {PHASE}`) and DOB-verified student deletion.
     *   **Automatic Input Reset & UI Refresher**: Central `refreshAdminUI(actionType)` function clearing inputs, resetting form selects, hiding review panels, and updating live tables post-operation.
 *   [`marksEngine.js`](file:///c:/Student-Portal/marksEngine.js): Standalone ES module for SheetJS matrix parsing, subject column extraction (filtering out `METADATA_HEADERS` including `department`, `dept`, `batch`, `batchyear`), RegNo-to-RollNo resolution, Firestore upserting, `localStorage` caching (`studentMarksDB`), and dynamic progressive table rendering.
-*   [`style.css`](file:///c:/Student-Portal/style.css): Central design engine defining CSS tokens (`:root`), glassmorphism panels (`.glass-panel`), toast notifications (`.toast`), matrix tables (`.matrix-table`), phase badges (`.phase-badge`), department badges (`.dept-badge`), red fail score highlights (`.score-fail`), side-drawer (`.side-drawer`), audit alert cards (`.audit-card`), dropzones (`.csv-drop-zone`), view toolbar & synchronized filters (`.view-toolbar`, `.filter-select`), responsive media queries (`<= 768px`), and the **Neumorphism Light Mode UI Engine** (soft claymorphic shadows, inset tracks/inputs, extruded buttons/cards, periwinkle accents).
+*   [`style.css`](file:///c:/Student-Portal/style.css): Central design engine defining CSS tokens (`:root`), glassmorphism dark-mode panels (`.glass-panel`), toast notifications (`.toast`), matrix tables (`.matrix-table`), phase badges (`.phase-badge`), department badges (`.dept-badge`), red fail score highlights (`.score-fail`), side-drawer (`.side-drawer`), audit alert cards (`.audit-card`), dropzones (`.csv-drop-zone`), view toolbar & synchronized filters (`.view-toolbar`, `.filter-select`), and responsive media queries (`<= 768px`). Light mode has been removed; all portal pages run strictly in dark mode.
 *   [`test_datasets/`](file:///c:/Student-Portal/test_datasets): Comprehensive CSV and Excel (`.xlsx`) test suite containing sample datasets with full department integration:
     *   `01_full_student_overwrite_import.csv` / `.xlsx`: Full student onboarding dataset with diverse department designations (`AI&DS`, `CSE-A`, `CSE-B`, `ECE`, `EEE`, `MECH`, `IT`) and cohorts (including single-student test cohort `2014-2018`).
     *   `02_partial_merge_update.csv` / `.xlsx`: Partial attribute patch dataset supporting department, CGPA, and attendance updates.
@@ -289,6 +289,12 @@ Implemented enterprise SaaS Light Mode styling inspired by modern institutional 
 - Removed the top breadcrumb/profile action bar (`.admin-top-bar`) from `admin.html` to maintain the clean default layout.
 - Removed all theme toggles from the admin interface.
 - Confirmed that the admin panel runs exclusively in its default dark mode glassmorphism styling.
+
+### Update: Dark Mode Only & Strictly Firestore-Driven Course Discovery
+- Removed light mode completely (`theme.js`, `[data-theme="light"]` / `.light-mode` overrides in `style.css`, and Sun/Moon toggles from `index.html` and `student-dashboard.html`). Every page (`index.html`, `student-dashboard.html`, `admin.html`) now uses dark glassmorphism exclusively.
+- Stopped `onPurgeDeptChange()` in `admin.html` from reading `localStorage.studentMarksDB`, so Filter 2 (`#purgeCourseSel`) never displays stale or phantom courses. It now refreshes strictly from live Firestore records on login, when opening the Danger Zone, after purging, and after deletions.
+- Updated `extractDepartmentCourses()` and `renderProgressiveMarksTable()` (in both `marksEngine.js` and `student-dashboard.html`) to ignore empty/`null`/`undefined` score entries and empty phase maps, ensuring courses and phases only appear when actual marks have been published.
+- Updated `runGlobalPurge()` in `admin.html` to normalize departments and preserve exact subject-key casing when deleting single subjects.
 
 ---
 
